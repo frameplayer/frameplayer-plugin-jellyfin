@@ -53,9 +53,12 @@ live('the pages of a title', () => {
     const page = await run.mount({ kind: 'search', query: item.Name });
     const card = await run.until(() => page.find('card', (c: any) => c.props.id === item.Id), { timeout: 10_000 });
     await page.press(card);
-    await run.until(() => page.find('detail'), { timeout: 10_000 });
+    // The card's own picture and name stand first; the page is there when the server's facts are.
+    await run.until(() => page.find('detail').props.facts, { timeout: 10_000 });
     return page;
   };
+  /** A mark's button: an icon alone, named by its label. */
+  const mark = (key: string) => (b: any) => b.props.label === run.strings[key];
   const errors = (page: Surface) => page.all('message').filter((m: any) => m.props.kind === 'error');
 
   beforeAll(async () => {
@@ -88,9 +91,8 @@ live('the pages of a title', () => {
     expect(detail.props.text.length).toBeGreaterThan(20);
     expect(detail.props.image).toContain(`/Items/${movie.Id}/Images/Primary`);
     expect(detail.props.back).toBe(run.strings.back);
-    // The tagline, before everything else.
-    expect(detail.kids[0].tag).toBe('fp-text');
-    expect(detail.kids[0].text).toBe('Is anyone really who they seem to be?');
+    // The tagline opens the description, a paragraph of its own.
+    expect(detail.props.text).toStartWith('Is anyone really who they seem to be?\n\n');
     // One version: nothing to choose.
     expect(page.query('select', run.strings['pick.version'])).toBeNull();
     expect(page.query('button', run.strings['play.restart'])).toBeNull();
@@ -161,7 +163,8 @@ live('the pages of a title', () => {
     try {
       await server(`/UserItems/${movie.Id}/UserData?userId=${userId}`, { method: 'POST', body: JSON.stringify({ PlaybackPositionTicks: 125 * 10_000_000, Played: false }) });
       const page = await pageOf(movie);
-      expect(page.find('progress').props.value).toBeGreaterThan(0);
+      expect(page.query('progress')).toBeNull();
+      expect(page.all('text').some((x: any) => x.text.includes(run.strings['play.left'].split('{time}')[0].trim() || run.strings['play.left'].split('{time}')[1].trim()))).toBe(true);
       const resume = page.find('button', (b: any) => b.props.kind === 'primary');
       expect(resume.text).toBe(run.strings['play.resume'].replace('{time}', '2:05'));
       await page.press('button', run.strings['play.restart']);
@@ -181,15 +184,15 @@ live('the pages of a title', () => {
     await unplayed(movie.Id);
     try {
       const page = await pageOf(movie);
-      expect(page.query('button', run.strings['mark.unwatched'])).toBeNull();
-      await page.press('button', run.strings['mark.watched']);
-      await run.until(() => page.find('button', run.strings['mark.unwatched']), { timeout: 10_000 });
-      expect(page.query('button', run.strings['mark.watched'])).toBeNull();
+      expect(page.query('button', mark('mark.unwatched'))).toBeNull();
+      await page.press(page.find('button', mark('mark.watched')));
+      await run.until(() => page.find('button', mark('mark.unwatched')), { timeout: 10_000 });
+      expect(page.query('button', mark('mark.watched'))).toBeNull();
       expect((await userData(movie.Id)).Played).toBe(true);
 
-      await run.until(() => !page.find('button', run.strings['mark.unwatched']).props.busy);
-      await page.press('button', run.strings['mark.unwatched']);
-      await run.until(() => page.find('button', run.strings['mark.watched']), { timeout: 10_000 });
+      await run.until(() => !page.find('button', mark('mark.unwatched')).props.busy);
+      await page.press(page.find('button', mark('mark.unwatched')));
+      await run.until(() => page.find('button', mark('mark.watched')), { timeout: 10_000 });
       expect((await userData(movie.Id)).Played).toBe(false);
       expect(errors(page)).toEqual([]);
       expect(run.toasts).toEqual([]);
@@ -204,13 +207,13 @@ live('the pages of a title', () => {
     await unfavorite(movie.Id);
     try {
       const page = await pageOf(movie);
-      await page.press('button', run.strings['mark.favorite']);
-      await run.until(() => page.find('button', run.strings['mark.unfavorite']), { timeout: 10_000 });
+      await page.press(page.find('button', mark('mark.favorite')));
+      await run.until(() => page.find('button', mark('mark.unfavorite')), { timeout: 10_000 });
       expect((await userData(movie.Id)).IsFavorite).toBe(true);
 
-      await run.until(() => !page.find('button', run.strings['mark.unfavorite']).props.busy);
-      await page.press('button', run.strings['mark.unfavorite']);
-      await run.until(() => page.find('button', run.strings['mark.favorite']), { timeout: 10_000 });
+      await run.until(() => !page.find('button', mark('mark.unfavorite')).props.busy);
+      await page.press(page.find('button', mark('mark.unfavorite')));
+      await run.until(() => page.find('button', mark('mark.favorite')), { timeout: 10_000 });
       expect((await userData(movie.Id)).IsFavorite).toBe(false);
       expect(run.toasts).toEqual([]);
       expect(run.errors).toEqual([]);
@@ -245,7 +248,7 @@ live('the pages of a title', () => {
     // The button of what is next, and the marks of the series.
     const next = page.query('button', (b: any) => b.props.kind === 'primary');
     if (next) expect(next.text).toMatch(/S\d+ E\d+/);
-    expect(page.query('button', run.strings['mark.watched']) ?? page.query('button', run.strings['mark.unwatched'])).not.toBeNull();
+    expect(page.query('button', mark('mark.watched')) ?? page.query('button', mark('mark.unwatched'))).not.toBeNull();
 
     await page.press(rows()[1]);
     await run.until(() => run.opened.length, { timeout: 10_000 });
@@ -264,14 +267,16 @@ live('the pages of a title', () => {
     // The page of an episode: found by the search, which names an episode by its series.
     const page = await run.mount({ kind: 'search', query: episodes[0].Name });
     await page.press(await run.until(() => page.find('card', (c: any) => c.props.id === episodes[0].Id), { timeout: 10_000 }));
-    await run.until(() => page.find('detail'), { timeout: 10_000 });
-    expect(page.find('detail').props.title).toBe(episodes[0].Name);
+    // Named by its series, the episode under it.
+    const named = (d: any) => typeof d.props.subtitle === 'string' && d.props.subtitle.endsWith(episodes[0].Name);
+    await run.until(() => page.find('detail', named).props.facts, { timeout: 10_000 });
+    expect(page.find('detail').props.title).toBe('The Beverly Hillbillies');
     await page.press('button', run.strings['title.series']);
-    await run.until(() => page.find('detail').props.title === 'The Beverly Hillbillies', { timeout: 10_000 });
+    await run.until(() => page.find('tabs', run.strings['series.seasons']), { timeout: 10_000 });
     await run.until(() => page.find('list').kids.length === 4, { timeout: 10_000 });
     // Back is the episode again, drawn at once from what was kept.
     await page.fire('detail', 'back');
-    expect(page.find('detail').props.title).toBe(episodes[0].Name);
+    expect(named(page.find('detail'))).toBe(true);
     expect(run.errors).toEqual([]);
   });
 

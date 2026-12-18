@@ -41,6 +41,9 @@ async function press(run: Run, page: Surface, label: string) {
   return run.until(() => run.opened[before]);
 }
 
+/** A mark's button, free to be pressed: an icon alone, named by its label. */
+const markOf = (label: string) => (b: Node) => b.props.label === label && b.props.busy !== true;
+
 const choose = (page: Surface, label: string, value: string) => page.choose(page.find('select', label), value);
 
 describe('a film', () => {
@@ -193,7 +196,13 @@ describe('a film', () => {
     await watch(viewer(fake), async (run) => {
       const s = run.strings;
       const page = await titlePage(run, 'His Girl Friday');
-      expect(page.find('progress').props.value).toBeCloseTo(600 / 5520, 5);
+      // The critics' score in words, the tagline as the description's first paragraph.
+      const detail = page.find('detail', 'His Girl Friday');
+      expect(detail.props.facts).toContain(s['fact.critics'].replace('{n}', '99'));
+      expect(detail.props.text).toStartWith('She learned about men from him!\n\n');
+      expect(page.query('progress')).toBeNull();
+      const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
+      expect(page.find('text', (x) => x.text === s['play.left'].replace('{time}', left))).toBeTruthy();
       const resume = s['play.resume'].replace('{time}', '10:00');
 
       const resumed = await press(run, page, resume);
@@ -215,23 +224,23 @@ describe('a film', () => {
       const page = await titlePage(run, 'Charade');
       const marked = (method: string, kind: string) => fake.sent(method, `/User${kind}Items/${ID.charade}`);
 
-      await page.press('button', s['mark.watched']);
-      await run.until(() => page.find('button', s['mark.unwatched']));
+      await page.press(page.find('button', markOf(s['mark.watched'])));
+      await run.until(() => page.find('button', markOf(s['mark.unwatched'])));
       expect(fake.mark(ID.charade).Played).toBe(true);
       expect(marked('POST', 'Played').map((r) => r.query)).toEqual([{ userId: USER.id }]);
 
-      await page.press(await run.until(() => page.find('button', (b) => b.text === s['mark.unwatched'] && b.props.busy !== true)));
-      await run.until(() => page.find('button', s['mark.watched']));
+      await page.press(await run.until(() => page.find('button', markOf(s['mark.unwatched']))));
+      await run.until(() => page.find('button', markOf(s['mark.watched'])));
       expect(fake.mark(ID.charade).Played).toBe(false);
       expect(marked('DELETE', 'Played').length).toBe(1);
 
-      await page.press(await run.until(() => page.find('button', (b) => b.text === s['mark.favorite'] && b.props.busy !== true)));
-      await run.until(() => page.find('button', s['mark.unfavorite']));
+      await page.press(await run.until(() => page.find('button', markOf(s['mark.favorite']))));
+      await run.until(() => page.find('button', markOf(s['mark.unfavorite'])));
       expect(fake.mark(ID.charade).IsFavorite).toBe(true);
       expect(marked('POST', 'Favorite').length).toBe(1);
 
-      await page.press(await run.until(() => page.find('button', (b) => b.text === s['mark.unfavorite'] && b.props.busy !== true)));
-      await run.until(() => page.find('button', s['mark.favorite']));
+      await page.press(await run.until(() => page.find('button', markOf(s['mark.unfavorite']))));
+      await run.until(() => page.find('button', markOf(s['mark.favorite'])));
       expect(fake.mark(ID.charade).IsFavorite).toBe(false);
       expect(marked('DELETE', 'Favorite').length).toBe(1);
       expect(run.toasts).toEqual([]);
@@ -244,10 +253,10 @@ describe('a film', () => {
       const s = run.strings;
       const page = await titlePage(run, 'Charade');
       fake.fail(500, /^\/UserFavoriteItems\//);
-      await page.press('button', s['mark.favorite']);
+      await page.press(page.find('button', markOf(s['mark.favorite'])));
       await run.until(() => run.toasts.length);
       expect(run.toasts).toEqual([s['error.unreachable']]);
-      expect(page.find('button', s['mark.favorite'])).toBeTruthy();
+      expect(page.find('button', markOf(s['mark.favorite']))).toBeTruthy();
       expect(fake.mark(ID.charade).IsFavorite).toBe(false);
     });
   });
@@ -413,8 +422,8 @@ describe('a series', () => {
       const s = run.strings;
       const page = await titlePage(run, SERIES);
       await run.until(() => episodes(page, run).length === 2);
-      await page.press('button', s['mark.watched']);
-      await run.until(() => page.find('button', s['mark.unwatched']));
+      await page.press(page.find('button', markOf(s['mark.watched'])));
+      await run.until(() => page.find('button', markOf(s['mark.unwatched'])));
       expect(fake.sent('POST', `/UserPlayedItems/${ID.series}`).length).toBe(1);
       for (const id of [ID.special, ID.s1e1, ID.s1e2, ID.s2e1, ID.s2e2]) expect(fake.mark(id).Played, id).toBe(true);
       await run.until(() => episodes(page, run).every((c) => c.props.watched === true));

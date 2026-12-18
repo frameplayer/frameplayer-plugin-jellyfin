@@ -135,18 +135,16 @@
     back={t('back')}
     onback={nav.back}
   >
-    {#if show.Taglines?.[0]}
-      <fp-text tone="muted">{show.Taglines[0]}</fp-text>
-    {/if}
-    {#if next}
-      <fp-row gap="s">
-        <fp-button kind="primary" icon="play" busy={opening === 'next'} onpress={() => play(next, 'next')}>
-          {stoppedAt(next) > 0 ? t('play.continue_episode', { code: episodeCode(next) }) : t('play.play_episode', { code: episodeCode(next) })}
-        </fp-button>
+    <fp-row gap="m" justify="between" align="center">
+      <fp-row gap="s" align="center">
+        {#if next}
+          <fp-button kind="primary" icon="play" busy={opening === 'next'} onpress={() => play(next, 'next')}>
+            {stoppedAt(next) > 0 ? t('play.continue_episode', { code: episodeCode(next) }) : t('play.play_episode', { code: episodeCode(next) })}
+          </fp-button>
+        {/if}
       </fp-row>
-    {/if}
-
-    <TitleMarks item={show} />
+      <TitleMarks item={show} />
+    </fp-row>
 
     {#if data.seasons.length > 1}
       <fp-tabs

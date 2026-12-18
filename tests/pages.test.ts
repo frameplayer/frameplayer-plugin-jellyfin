@@ -476,10 +476,11 @@ describe('the search, the favourites, a person', () => {
 
       // An episode's page has the way to its series.
       await page.press(cardsIn(page.find('shelf', s['favorites.episodes']))[0]);
-      const detail = await run.until(() => page.find('detail', 'Jed Gets the Misery'));
-      expect(detail.props.subtitle).toBe('S2 E1 · Jed Gets the Misery');
+      // Named by its series, the episode under it.
+      const detail = await run.until(() => page.find('detail', (d) => d.props.subtitle === 'S2 E1 · Jed Gets the Misery'));
+      expect(detail.props.title).toBe('The Beverly Hillbillies');
       await page.press('button', s['title.series']);
-      await run.until(() => page.find('detail', 'The Beverly Hillbillies') && page.find('tabs', s['series.seasons']));
+      await run.until(() => page.find('detail', (d) => d.props.title === 'The Beverly Hillbillies' && !d.props.subtitle) && page.find('tabs', s['series.seasons']));
     });
   });
 

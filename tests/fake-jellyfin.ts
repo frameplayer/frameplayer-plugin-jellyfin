@@ -92,6 +92,9 @@ interface Entry {
   RunTimeTicks?: number;
   Genres?: string[];
   CommunityRating?: number;
+  CriticRating?: number;
+  /** Its tagline: only in the full answer about it. */
+  tagline?: string;
   OfficialRating?: string;
   Overview?: string;
   DateCreated: string;
@@ -202,7 +205,7 @@ function library(extraFilms: number): Entry[] {
   });
   film(ID.friday, 'His Girl Friday', 1940, 5520, {
     Genres: ['Comedy', 'Romance'],
-    CommunityRating: 6.4,
+    CommunityRating: 6.4, CriticRating: 99, tagline: 'She learned about men from him!',
     // No portrait: the search leaves him out.
     people: [{ Id: 'lane', Name: 'Charles Lane', Role: 'Endicott', Type: 'Actor' }],
   });
@@ -322,7 +325,7 @@ export function fakeJellyfin(options: { films?: number; quickConnect?: boolean; 
 
   /** An item as a list has it; with `full` as its own answer does, versions, chapters and people too. */
   function dto(entry: Entry, full = false) {
-    const { sources, chapters, people, holds: _, segments: __, ...shown } = entry;
+    const { sources, chapters, people, holds: _, segments: __, tagline: ___, ...shown } = entry;
     const out: Record<string, unknown> = {
       ...shown,
       ServerId: SERVER_ID,
@@ -340,7 +343,7 @@ export function fakeJellyfin(options: { films?: number; quickConnect?: boolean; 
       Object.assign(out, {
         Chapters: chapters ?? [],
         People: people ?? [],
-        Taglines: [],
+        Taglines: entry.tagline ? [entry.tagline] : [],
         Studios: [],
         ...(sources && { MediaSources: sources.map((s) => sourceDto(s, true)) }),
       });

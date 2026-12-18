@@ -199,14 +199,23 @@ export function facts(item: Item): string[] {
   if (length) out.push(length);
   if (item.OfficialRating) out.push(item.OfficialRating);
   if (typeof item.CommunityRating === 'number' && item.CommunityRating > 0) out.push(`★ ${item.CommunityRating.toFixed(1)}`);
-  if (typeof item.CriticRating === 'number') out.push(`🍅 ${Math.round(item.CriticRating)}%`);
+  if (typeof item.CriticRating === 'number') out.push(t('fact.critics', { n: Math.round(item.CriticRating) }));
   const picture = quality(item.MediaSources?.[0]?.MediaStreams);
   if (picture.length) out.push(picture.join(' '));
   return out.slice(0, 12).map((fact) => cut(fact, 80)!);
 }
 
-/** The description of a title, as long as its page takes. */
-export const overview = (item: Item): string | undefined => cut(item.Overview, 4000);
+/** The description of a title, as long as its page takes: its tagline first, a paragraph of its own. */
+export const overview = (item: Item): string | undefined => cut([item.Taglines?.[0]?.trim(), item.Overview].filter(Boolean).join('\n\n'), 4000);
+
+/** The name over a title's page: an episode's page is named by its series, as its card is. */
+export const pageName = (item: Item): string => names(item).title;
+
+/** "1 h 50 min" still to watch of a title the viewer stopped in; empty when there is nothing to say. */
+export function remaining(item: Item): string {
+  const left = toSeconds(item.RunTimeTicks) - stoppedAt(item);
+  return stoppedAt(item) > 0 && left > 0 ? runtime(left * 10_000_000) : '';
+}
 
 /** The second name of a title over its page: an episode's code and name, a film's original name. */
 export function secondName(item: Item): string | undefined {
@@ -244,5 +253,5 @@ export function cast(item: Item, limit = 20): Person[] {
 
 /** What a card showed of an item, for the page it opens to draw while it asks the server: see `Seen`. */
 export function seenOf(api: Api, item: Item): { title: string; image?: string } {
-  return { title: cut(item.Name ?? '', 300)!, image: picture(api, item) };
+  return { title: pageName(item), image: picture(api, item) };
 }

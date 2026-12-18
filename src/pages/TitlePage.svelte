@@ -8,8 +8,8 @@
   import TitleSimilar from '../components/TitleSimilar.svelte';
   import type { Item } from '../jellyfin/types';
   import { tracksOf } from '../lib/film';
-  import { facts, overview, picture, progress, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
-  import { clock, toSeconds } from '../lib/util';
+  import { facts, overview, pageName, picture, remaining, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
+  import { clock } from '../lib/util';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay, type Choice } from '../state/playing';
   import { jf } from '../state/session.svelte';
@@ -58,11 +58,6 @@
   }
 
   const at = $derived(stoppedAt(item));
-  const watched = $derived.by(() => {
-    const length = toSeconds(item.RunTimeTicks);
-    return progress(item) ?? (length > 0 ? Math.min(1, at / length) : 0);
-  });
-
   let busy = $state<'' | 'play' | 'restart'>('');
   async function start(what: 'play' | 'restart') {
     if (busy) return;
@@ -79,7 +74,7 @@
 </script>
 
 <fp-detail
-  title={item.Name ?? ''}
+  title={pageName(item)}
   subtitle={secondName(item)}
   facts={facts(item)}
   text={overview(item)}
@@ -87,10 +82,6 @@
   back={t('back')}
   onback={nav.back}
 >
-  {#if item.Taglines?.[0]}
-    <fp-text tone="muted">{item.Taglines[0]}</fp-text>
-  {/if}
-
   {#if sources.length > 1 || tracks.audio.length > 1 || tracks.subtitles.length}
     <fp-row gap="m" align="end">
       {#if sources.length > 1}
@@ -124,25 +115,26 @@
     </fp-row>
   {/if}
 
-  {#if at > 0}
-    <fp-progress value={watched} />
-    <fp-row gap="s">
-      <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>
-        {t('play.resume', { time: clock(at) })}
-      </fp-button>
-      <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
+  <fp-row gap="m" justify="between" align="center">
+    <fp-row gap="s" align="center">
+      {#if at > 0}
+        <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>
+          {t('play.resume', { time: clock(at) })}
+        </fp-button>
+        <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
+        {#if remaining(item)}
+          <fp-text tone="muted">{t('play.left', { time: remaining(item) })}</fp-text>
+        {/if}
+      {:else}
+        <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
+      {/if}
     </fp-row>
-  {:else}
-    <fp-row gap="s">
-      <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
-    </fp-row>
-  {/if}
-
-  <TitleMarks {item}>
-    {#if item.Type === 'Episode' && item.SeriesId}
-      <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId! })}>{t('title.series')}</fp-button>
-    {/if}
-  </TitleMarks>
+    <TitleMarks {item}>
+      {#if item.Type === 'Episode' && item.SeriesId}
+        <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId!, seen: { title: pageName(item), image: picture(api, item) } })}>{t('title.series')}</fp-button>
+      {/if}
+    </TitleMarks>
+  </fp-row>
 
   <TitlePeople {item} {nav} />
   <TitleSimilar id={item.Id} {nav} {memo} />
