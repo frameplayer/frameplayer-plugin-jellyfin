@@ -116,6 +116,8 @@
   "mark.unwatched": "Mark as unwatched",
   "mark.favorite": "Add to favorites",
   "mark.unfavorite": "Remove from favorites",
+  "mark.watched_short": "Watched",
+  "mark.favorite_short": "Favorite",
   "title.series": "Go to the series",
   "title.cast": "Cast",
   "title.similar": "More like this",

@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The marks of a title, two icon buttons at the end of the row that plays it: watched or not, a favourite or not.
-  // One that is set stands out as a filled button. What stands inside the tag goes before them (an episode's way
-  // to its series).
+  // The marks of a title, two buttons that stand in the row that plays it, right after its buttons: watched or
+  // not, a favourite or not. Each names the mark in a word; one that is set stands out as a filled button, and
+  // its label says what the next press does. What stands inside the tag goes after them (an episode's way to its
+  // series).
   import { t, toast } from '@frameplayer/plugin';
   import type { Snippet } from 'svelte';
   import type { Item } from '../jellyfin/types';
@@ -36,8 +37,10 @@
   }
 </script>
 
-<fp-row gap="s" align="center">
-  {@render children?.()}
-  <fp-button kind={played ? 'normal' : 'quiet'} icon="check" label={played ? t('mark.unwatched') : t('mark.watched')} busy={busy === 'played'} onpress={() => mark('played')}></fp-button>
-  <fp-button kind={favorite ? 'normal' : 'quiet'} glyph={HEART} label={favorite ? t('mark.unfavorite') : t('mark.favorite')} busy={busy === 'favorite'} onpress={() => mark('favorite')}></fp-button>
-</fp-row>
+<fp-button kind={played ? 'normal' : 'quiet'} icon="check" label={played ? t('mark.unwatched') : t('mark.watched')} busy={busy === 'played'} onpress={() => mark('played')}>
+  {t('mark.watched_short')}
+</fp-button>
+<fp-button kind={favorite ? 'normal' : 'quiet'} glyph={HEART} label={favorite ? t('mark.unfavorite') : t('mark.favorite')} busy={busy === 'favorite'} onpress={() => mark('favorite')}>
+  {t('mark.favorite_short')}
+</fp-button>
+{@render children?.()}

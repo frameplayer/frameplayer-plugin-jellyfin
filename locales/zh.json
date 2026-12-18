@@ -116,6 +116,8 @@
   "mark.unwatched": "标记为未看",
   "mark.favorite": "加入收藏",
   "mark.unfavorite": "取消收藏",
+  "mark.watched_short": "已看",
+  "mark.favorite_short": "收藏",
   "title.series": "前往剧集",
   "title.cast": "演职人员",
   "title.similar": "相似推荐",

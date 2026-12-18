@@ -226,6 +226,9 @@ describe('a film', () => {
 
       await page.press(page.find('button', markOf(s['mark.watched'])));
       await run.until(() => page.find('button', markOf(s['mark.unwatched'])));
+      // The mark is named in a word; set, it stands out as a filled button.
+      expect(page.find('button', markOf(s['mark.unwatched']))).toMatchObject({ text: s['mark.watched_short'], props: { kind: 'normal' } });
+      expect(page.find('button', markOf(s['mark.favorite']))).toMatchObject({ text: s['mark.favorite_short'], props: { kind: 'quiet' } });
       expect(fake.mark(ID.charade).Played).toBe(true);
       expect(marked('POST', 'Played').map((r) => r.query)).toEqual([{ userId: USER.id }]);
 

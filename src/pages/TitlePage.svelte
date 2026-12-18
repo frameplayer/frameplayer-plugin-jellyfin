@@ -115,25 +115,23 @@
     </fp-row>
   {/if}
 
-  <fp-row gap="m" justify="between" align="center">
-    <fp-row gap="s" align="center">
-      {#if at > 0}
-        <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>
-          {t('play.resume', { time: clock(at) })}
-        </fp-button>
-        <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
-        {#if remaining(item)}
-          <fp-text tone="muted">{t('play.left', { time: remaining(item) })}</fp-text>
-        {/if}
-      {:else}
-        <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
-      {/if}
-    </fp-row>
+  <fp-row gap="s" align="center">
+    {#if at > 0}
+      <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>
+        {t('play.resume', { time: clock(at) })}
+      </fp-button>
+      <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
+    {:else}
+      <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
+    {/if}
     <TitleMarks {item}>
       {#if item.Type === 'Episode' && item.SeriesId}
         <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId!, seen: { title: pageName(item), image: picture(api, item) } })}>{t('title.series')}</fp-button>
       {/if}
     </TitleMarks>
+    {#if remaining(item)}
+      <fp-text tone="muted">{t('play.left', { time: remaining(item) })}</fp-text>
+    {/if}
   </fp-row>
 
   <TitlePeople {item} {nav} />

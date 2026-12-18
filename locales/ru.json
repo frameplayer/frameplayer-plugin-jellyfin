@@ -116,6 +116,8 @@
   "mark.unwatched": "Снять отметку о просмотре",
   "mark.favorite": "В избранное",
   "mark.unfavorite": "Убрать из избранного",
+  "mark.watched_short": "Просмотрено",
+  "mark.favorite_short": "Избранное",
   "title.series": "К сериалу",
   "title.cast": "В ролях",
   "title.similar": "Похожее",
