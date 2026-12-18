@@ -2,7 +2,7 @@
   // A person: the films and series of the viewer's libraries they are in.
   import { t } from '@frameplayer/plugin';
   import { Kept } from '../components/BrowseKept.svelte';
-  import { cardOf } from '../lib/items';
+  import { cardOf, seenOf } from '../lib/items';
   import { list } from '../state/library';
   import type { Page, PageProps } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
@@ -15,7 +15,8 @@
   kept.attach(place);
   const items = $derived(kept.data);
 
-  $effect(() => place.title(page.name));
+  // The page's own name stands on the page; over it, whose page this is.
+  $effect(() => place.title(t('manifest.name')));
 </script>
 
 <fp-detail title={page.name} back={t('back')} onback={nav.back}>
@@ -32,7 +33,7 @@
   {:else}
     <fp-grid label={page.name}>
       {#each items as item (item.Id)}
-        <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id })} />
+        <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
       {/each}
     </fp-grid>
   {/if}

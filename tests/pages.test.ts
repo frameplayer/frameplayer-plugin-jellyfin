@@ -396,7 +396,7 @@ describe('a library', () => {
       await run.until(() => page.find('detail', 'Holidays') && cardsIn(page.find('grid', 'Holidays')).length);
       expect(titles(page.find('grid', 'Holidays'))).toEqual(['Beach']);
       expect(lists(fake).at(-1)!.query).toMatchObject({ parentId: ID.holidays, recursive: 'false' });
-      expect(page.title).toBe('Holidays');
+      expect(page.title).toBe(run.strings['manifest.name']);
 
       await page.press('card', 'Beach');
       await run.until(() => page.find('detail', 'Beach') && page.find('button', run.strings['play.play']));
@@ -496,7 +496,7 @@ describe('the search, the favourites, a person', () => {
 
       await page.press(cardsIn(cast)[0]);
       await run.until(() => page.find('detail', 'Buster Keaton') && page.find('card'));
-      expect(page.title).toBe('Buster Keaton');
+      expect(page.title).toBe(s['manifest.name']);
       expect(titles(page.find('grid', 'Buster Keaton'))).toEqual(['The General']);
       expect(lists(fake).at(-1)!.query).toMatchObject({ personIds: ID.keaton, limit: '100' });
       await page.fire('detail', 'back');

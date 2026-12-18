@@ -3,7 +3,7 @@
   import { t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
   import type { Item } from '../jellyfin/types';
-  import { cardOf } from '../lib/items';
+  import { cardOf, seenOf } from '../lib/items';
   import { similar } from '../state/library';
   import type { Memo, Nav } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
@@ -31,7 +31,7 @@
 {#if items.length}
   <fp-shelf title={t('title.similar')}>
     {#each items as other (other.Id)}
-      <fp-card {...cardOf(api, other)} onpress={() => nav.go({ kind: 'item', id: other.Id })} />
+      <fp-card {...cardOf(api, other)} onpress={() => nav.go({ kind: 'item', id: other.Id, seen: seenOf(api, other) })} />
     {/each}
   </fp-shelf>
 {/if}

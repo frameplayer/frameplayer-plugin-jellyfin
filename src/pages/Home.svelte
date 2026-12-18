@@ -2,7 +2,7 @@
   // The first tab: what is under way, what is next, and the newest of each library.
   import { t } from '@frameplayer/plugin';
   import { Kept } from '../components/BrowseKept.svelte';
-  import { cardOf } from '../lib/items';
+  import { cardOf, seenOf } from '../lib/items';
   import { home } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay } from '../state/playing';
@@ -54,7 +54,7 @@
         onmore={() => nav.go({ kind: 'library', id: library.Id, name: library.Name ?? '', collectionType: library.CollectionType, newest: true })}
       >
         {#each row.items as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id })} />
+          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-shelf>
     {/each}

@@ -74,7 +74,8 @@
     }
   }
 
-  $effect(() => place.title(item.Name ?? ''));
+  // The page's own name stands on the page; over it, whose page this is.
+  $effect(() => place.title(t('manifest.name')));
 </script>
 
 <fp-detail

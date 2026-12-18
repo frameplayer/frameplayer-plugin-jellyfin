@@ -49,7 +49,7 @@
     {:else if top.page.kind === 'person'}
       <PersonPage {place} {nav} memo={top.memo} page={top.page} />
     {:else}
-      <ItemPage {place} {nav} memo={top.memo} id={top.page.id} />
+      <ItemPage {place} {nav} memo={top.memo} id={top.page.id} seen={top.page.seen} />
     {/if}
   {/key}
 {:else if query}

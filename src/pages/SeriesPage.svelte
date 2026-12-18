@@ -99,7 +99,8 @@
       if (seasonId && readAt[seasonId] !== now) void loadEpisodes(seasonId);
     });
   });
-  $effect(() => place.title(data?.series.Name ?? ''));
+  // The page's own name stands on the page; over it, whose page this is.
+  $effect(() => place.title(t('manifest.name')));
   onDestroy(() => {
     gone = true;
     if (waiting) place.busy(false);

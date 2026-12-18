@@ -29,7 +29,8 @@ const infos = (fake: Fake) => fake.sent('POST', /\/PlaybackInfo$/);
 async function titlePage(run: Run, name: string): Promise<Surface> {
   const page = await run.mount({ kind: 'search', query: name });
   await page.press(await run.until(() => page.find('card', name)));
-  await run.until(() => page.find('detail', name));
+  // The card's own picture and name stand first; the page is there when the server's facts are.
+  await run.until(() => page.find('detail', name).props.facts);
   return page;
 }
 
@@ -43,6 +44,25 @@ async function press(run: Run, page: Surface, label: string) {
 const choose = (page: Surface, label: string, value: string) => page.choose(page.find('select', label), value);
 
 describe('a film', () => {
+  test('what the card showed stands with a way back while the page is asked for, and the name over it is the plugin\'s', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      const page = await run.mount({ kind: 'search', query: 'Charade' });
+      const card = await run.until(() => page.find('card', 'Charade'));
+      fake.slow(/\/Items\/[^/]+$/, 300);
+      await page.press(card);
+      const first = await run.until(() => page.find('detail', 'Charade'));
+      expect(first.props).toMatchObject({ title: 'Charade', image: card.props.image, back: run.strings.back });
+      expect(first.props.facts).toBeUndefined();
+      expect(first.kids.map((k) => k.tag)).toEqual(['fp-spinner']);
+      expect(page.title).toBe(run.strings['manifest.name']);
+
+      await run.until(() => page.find('detail', 'Charade').props.facts);
+      expect(page.query('spinner', run.strings.loading)).toBeNull();
+      expect(page.title).toBe(run.strings['manifest.name']);
+    });
+  });
+
   test('a film plays as the file it is, with its chapters, the subtitle file beside it and the sign-in in its headers', async () => {
     const fake = fakeJellyfin();
     await watch(viewer(fake), async (run) => {

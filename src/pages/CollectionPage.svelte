@@ -3,7 +3,7 @@
   import { t } from '@frameplayer/plugin';
   import { onDestroy, untrack } from 'svelte';
   import type { Item } from '../jellyfin/types';
-  import { cardOf, facts, overview, picture, secondName } from '../lib/items';
+  import { cardOf, seenOf, facts, overview, picture, secondName } from '../lib/items';
   import { collection } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
@@ -46,7 +46,8 @@
       if (!items || kept.collectionAt !== now) void load();
     });
   });
-  $effect(() => place.title(item.Name ?? ''));
+  // The page's own name stands on the page; over it, whose page this is.
+  $effect(() => place.title(t('manifest.name')));
   onDestroy(() => {
     gone = true;
   });
@@ -70,7 +71,7 @@
   {:else}
     <fp-grid label={t('collection.titles')} busy={!items && loading}>
       {#each items ?? [] as one (one.Id)}
-        <fp-card {...cardOf(api, one)} onpress={() => nav.go({ kind: 'item', id: one.Id })} />
+        <fp-card {...cardOf(api, one)} onpress={() => nav.go({ kind: 'item', id: one.Id, seen: seenOf(api, one) })} />
       {/each}
     </fp-grid>
   {/if}

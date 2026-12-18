@@ -2,7 +2,7 @@
   // What the server found for the words typed into the player's search field: people, then titles.
   import { t } from '@frameplayer/plugin';
   import { Kept } from '../components/BrowseKept.svelte';
-  import { cardOf, portrait } from '../lib/items';
+  import { cardOf, seenOf, portrait } from '../lib/items';
   import { search } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
@@ -54,7 +54,7 @@
     {#if result.items.length}
       <fp-grid label={t('search.titles')}>
         {#each result.items as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id })} />
+          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-grid>
     {/if}

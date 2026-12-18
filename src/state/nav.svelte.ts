@@ -1,8 +1,14 @@
 // Where the viewer is in the section: the pages gone to from its first one, the last on screen.
 
+/** What the card that opened a page already showed of it: drawn while the page is asked for, so the page does not shrink to a spinner. */
+export interface Seen {
+  title: string;
+  image?: string;
+}
+
 /** A page gone to. `item` is whatever a card opens: the page asks what it is and draws a title, a series, a collection or a folder. */
 export type Page =
-  | { kind: 'item'; id: string }
+  | { kind: 'item'; id: string; seen?: Seen }
   | { kind: 'library'; id: string; name: string; collectionType?: string; newest?: boolean }
   | { kind: 'person'; id: string; name: string };
 

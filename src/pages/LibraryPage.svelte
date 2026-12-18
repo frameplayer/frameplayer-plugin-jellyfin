@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
   import type { SortBy } from '../jellyfin/api';
   import type { Item } from '../jellyfin/types';
-  import { cardOf } from '../lib/items';
+  import { cardOf, seenOf } from '../lib/items';
   import { genres, kindsOf, list } from '../state/library';
   import type { Page, PageProps } from '../state/nav.svelte';
   import { DEFAULT_VIEW, prefs, type LibraryView } from '../state/prefs.svelte';
@@ -137,7 +137,8 @@
   /** Another order: names run from A, everything else from the newest and the best. */
   const sortBy = (sort: SortBy) => change({ sortBy: sort, descending: sort !== 'SortName' && sort !== 'Random' });
 
-  $effect(() => place.title(page.name));
+  // The page's own name stands on the page; over it, whose page this is.
+  $effect(() => place.title(t('manifest.name')));
   $effect(() => {
     place.busy(loading);
     return () => place.busy(false);
@@ -199,7 +200,7 @@
   {:else}
     <fp-grid label={page.name} busy={loading} page={cursor} onend={() => !loading && !ended && load()}>
       {#each items as item (item.Id)}
-        <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id })} />
+        <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
       {/each}
     </fp-grid>
     {#if failed}

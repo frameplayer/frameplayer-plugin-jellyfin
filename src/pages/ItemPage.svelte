@@ -5,14 +5,14 @@
   import type { Item } from '../jellyfin/types';
   import { isPlayable } from '../lib/items';
   import { item as ask } from '../state/library';
-  import type { PageProps } from '../state/nav.svelte';
+  import type { PageProps, Seen } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
   import CollectionPage from './CollectionPage.svelte';
   import LibraryPage from './LibraryPage.svelte';
   import SeriesPage from './SeriesPage.svelte';
   import TitlePage from './TitlePage.svelte';
 
-  let { place, nav, memo, id }: PageProps & { id: string } = $props();
+  let { place, nav, memo, id, seen }: PageProps & { id: string; seen?: Seen } = $props();
   // The page's keep is one object for as long as the page is shown.
   const kept = untrack(() => memo);
 
@@ -32,7 +32,8 @@
     const at = jf.revision;
     failed = false;
     // What is shown stays while it is asked again: no spinner over it.
-    if (!item) {
+    // With the card's picture and name on the page there is nothing to cover.
+    if (!item && !seen) {
       waiting = true;
       place.busy(true);
     }
@@ -61,6 +62,9 @@
     });
   });
 
+  // Whatever it turns out to be, its own name stands on the page; over it, whose page this is.
+  $effect(() => place.title(t('manifest.name')));
+
   onDestroy(() => {
     gone = true;
     if (waiting) place.busy(false);
@@ -86,6 +90,11 @@
       <fp-button kind="quiet" icon="back" onpress={nav.back}>{t('back')}</fp-button>
     </fp-row>
   </fp-message>
+{:else if seen}
+  <!-- What the card showed stands while the rest is asked for: the page keeps its shape and its way back. -->
+  <fp-detail title={seen.title} image={seen.image} back={t('back')} onback={nav.back}>
+    <fp-spinner label={t('loading')} />
+  </fp-detail>
 {:else}
   <fp-spinner label={t('loading')} />
 {/if}

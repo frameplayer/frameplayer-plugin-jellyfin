@@ -241,3 +241,8 @@ export function cast(item: Item, limit = 20): Person[] {
   const makers = people.filter((p) => p.Type === 'Director' || p.Type === 'Writer');
   return [...makers.filter((p) => p.Type === 'Director'), ...actors, ...makers.filter((p) => p.Type === 'Writer')].slice(0, limit);
 }
+
+/** What a card showed of an item, for the page it opens to draw while it asks the server: see `Seen`. */
+export function seenOf(api: Api, item: Item): { title: string; image?: string } {
+  return { title: cut(item.Name ?? '', 300)!, image: picture(api, item) };
+}
