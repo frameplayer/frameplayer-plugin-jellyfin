@@ -70,14 +70,24 @@ describe('the first page', () => {
     });
   });
 
-  test('a film under way plays from its card on the home page, from where it was left', async () => {
+  test('a film under way plays from the button on its card, from where it was left, and the card opens its page', async () => {
     const fake = fakeJellyfin();
     await watch(viewer(fake), async (run) => {
       const page = await run.mount();
-      await page.press(await run.until(() => page.find('card', 'His Girl Friday')));
+      const card = await run.until(() => page.find('card', 'His Girl Friday'));
+      expect(card.listens.has('play')).toBe(true);
+      // The newest of a library only opens: no play button on its cards.
+      const latest = page.find('shelf', run.strings['home.latest'].replace('{name}', 'Movies'));
+      expect(cardsIn(latest).some((c) => c.listens.has('play'))).toBe(false);
+
+      await page.fire(card, 'play');
       const film = await run.until(() => run.opened[0]);
       expect(film.key).toBe(ID.friday);
       expect(film.resume?.position).toBe(600);
+
+      await page.press(page.find('card', 'His Girl Friday'));
+      await run.until(() => page.find('detail', 'His Girl Friday').props.facts);
+      expect(run.opened.length).toBe(1);
     });
   });
 

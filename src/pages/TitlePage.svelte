@@ -3,13 +3,14 @@
   // the buttons that play it, its marks, its people and what is like it.
   import { t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
+  import { Marks } from '../components/Marks.svelte';
   import TitleMarks from '../components/TitleMarks.svelte';
   import TitlePeople from '../components/TitlePeople.svelte';
   import TitleSimilar from '../components/TitleSimilar.svelte';
   import type { Item } from '../jellyfin/types';
   import { tracksOf } from '../lib/film';
-  import { facts, overview, pageName, picture, remaining, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
-  import { clock } from '../lib/util';
+  import { backdrop, facts, overview, pageName, picture, remaining, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
+  import { clock, toSeconds } from '../lib/util';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay, type Choice } from '../state/playing';
   import { jf } from '../state/session.svelte';
@@ -58,6 +59,12 @@
   }
 
   const at = $derived(stoppedAt(item));
+  /** How far in it was left, from 0 to 1: a line along the button that goes on. */
+  const part = $derived.by(() => {
+    const length = toSeconds(item.RunTimeTicks);
+    return at > 0 && length > 0 ? Math.min(1, at / length) : undefined;
+  });
+  const marks = new Marks(() => item);
   let busy = $state<'' | 'play' | 'restart'>('');
   async function start(what: 'play' | 'restart') {
     if (busy) return;
@@ -73,16 +80,48 @@
   $effect(() => place.title(t('manifest.name')));
 </script>
 
+{#snippet tracksOfIt(compact: boolean)}
+  {#if tracks.audio.length > 1}
+    <fp-select
+      {compact}
+      icon="audio"
+      label={t('pick.audio')}
+      value={audioValue}
+      choices={tracks.audio.map((s) => ({ value: String(s.Index), label: streamName(s) }))}
+      onchange={(e) => (audio = e.value)}
+    />
+  {/if}
+  {#if tracks.subtitles.length}
+    <fp-select
+      {compact}
+      icon="subs"
+      label={t('pick.subtitles')}
+      value={subtitleValue}
+      choices={[
+        { value: 'auto', label: t('pick.auto') },
+        { value: 'off', label: t('pick.off') },
+        ...tracks.subtitles.map((s) => ({ value: String(s.Index), label: streamName(s) })),
+      ]}
+      onchange={(e) => (subtitle = e.value === 'auto' ? undefined : e.value)}
+    />
+  {/if}
+{/snippet}
+
 <fp-detail
   title={pageName(item)}
   subtitle={secondName(item)}
   facts={facts(item)}
   text={overview(item)}
   image={picture(api, item)}
+  backdrop={backdrop(api, item)}
+  actions={marks.actions}
+  onaction={(e) => marks.press(e.id)}
   back={t('back')}
   onback={nav.back}
 >
-  {#if sources.length > 1 || tracks.audio.length > 1 || tracks.subtitles.length}
+  <!-- A player from 2.0.0-beta.104 draws the soundtrack and the subtitles as small buttons beside Play; one before
+       that draws every choice at full size, in a row of their own. -->
+  {#if sources.length > 1 || (!marks.inTitle && (tracks.audio.length > 1 || tracks.subtitles.length))}
     <fp-row gap="m" align="end">
       {#if sources.length > 1}
         <fp-select
@@ -92,43 +131,29 @@
           onchange={(e) => setSource(e.value)}
         />
       {/if}
-      {#if tracks.audio.length > 1}
-        <fp-select
-          label={t('pick.audio')}
-          value={audioValue}
-          choices={tracks.audio.map((s) => ({ value: String(s.Index), label: streamName(s) }))}
-          onchange={(e) => (audio = e.value)}
-        />
-      {/if}
-      {#if tracks.subtitles.length}
-        <fp-select
-          label={t('pick.subtitles')}
-          value={subtitleValue}
-          choices={[
-            { value: 'auto', label: t('pick.auto') },
-            { value: 'off', label: t('pick.off') },
-            ...tracks.subtitles.map((s) => ({ value: String(s.Index), label: streamName(s) })),
-          ]}
-          onchange={(e) => (subtitle = e.value === 'auto' ? undefined : e.value)}
-        />
+      {#if !marks.inTitle}
+        {@render tracksOfIt(false)}
       {/if}
     </fp-row>
   {/if}
 
   <fp-row gap="s" align="center">
     {#if at > 0}
-      <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>
+      <fp-button kind="primary" icon="play" progress={part} busy={busy === 'play'} onpress={() => start('play')}>
         {t('play.resume', { time: clock(at) })}
       </fp-button>
       <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
     {:else}
       <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
     {/if}
-    <TitleMarks {item}>
-      {#if item.Type === 'Episode' && item.SeriesId}
-        <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId!, seen: { title: pageName(item), image: picture(api, item) } })}>{t('title.series')}</fp-button>
-      {/if}
-    </TitleMarks>
+    {#if marks.inTitle}
+      {@render tracksOfIt(true)}
+    {:else}
+      <TitleMarks {marks} />
+    {/if}
+    {#if item.Type === 'Episode' && item.SeriesId}
+      <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId!, seen: { title: pageName(item), image: picture(api, item) } })}>{t('title.series')}</fp-button>
+    {/if}
     {#if remaining(item)}
       <fp-text tone="muted">{t('play.left', { time: remaining(item) })}</fp-text>
     {/if}

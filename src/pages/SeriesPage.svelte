@@ -3,11 +3,12 @@
   // under them, then its people and what is like it.
   import { t } from '@frameplayer/plugin';
   import { onDestroy, untrack } from 'svelte';
+  import { Marks } from '../components/Marks.svelte';
   import TitleMarks from '../components/TitleMarks.svelte';
   import TitlePeople from '../components/TitlePeople.svelte';
   import TitleSimilar from '../components/TitleSimilar.svelte';
   import type { Item } from '../jellyfin/types';
-  import { episodeCode, episodeRow, facts, overview, pickSeason, picture, secondName, stoppedAt } from '../lib/items';
+  import { backdrop, episodeCode, episodeRow, facts, overview, pickSeason, picture, secondName, stoppedAt } from '../lib/items';
   import { episodes as askEpisodes, series as askSeries, type SeriesPage as Series } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay } from '../state/playing';
@@ -107,6 +108,8 @@
   });
 
   const list = $derived(chosen ? lists[chosen] : undefined);
+  // Drawn only once the series is known.
+  const marks = new Marks(() => data!.series);
 
   /** What is being asked to play: the next episode's button, or an episode's row. */
   let opening = $state('');
@@ -132,6 +135,9 @@
     facts={facts(show)}
     text={overview(show)}
     image={picture(api, show)}
+    backdrop={backdrop(api, show)}
+    actions={marks.actions}
+    onaction={(e) => marks.press(e.id)}
     back={t('back')}
     onback={nav.back}
   >
@@ -141,7 +147,9 @@
           {stoppedAt(next) > 0 ? t('play.continue_episode', { code: episodeCode(next) }) : t('play.play_episode', { code: episodeCode(next) })}
         </fp-button>
       {/if}
-      <TitleMarks item={show} />
+      {#if !marks.inTitle}
+        <TitleMarks {marks} />
+      {/if}
     </fp-row>
 
     {#if data.seasons.length > 1}

@@ -57,8 +57,8 @@ live('the pages of a title', () => {
     await run.until(() => page.find('detail').props.facts, { timeout: 10_000 });
     return page;
   };
-  /** A mark's button: an icon alone, named by its label. */
-  const mark = (key: string) => (b: any) => b.props.label === run.strings[key];
+  /** A mark of the title, one of the round buttons at the end of its line. */
+  const act = (page: Surface, id: string) => (page.find('detail').props.actions as any[]).find((a) => a.id === id);
   const errors = (page: Surface) => page.all('message').filter((m: any) => m.props.kind === 'error');
 
   beforeAll(async () => {
@@ -179,20 +179,18 @@ live('the pages of a title', () => {
     }
   });
 
-  test('marking a film watched changes the button and the server, and back', async () => {
+  test('marking a film watched changes its mark and the server, and back', async () => {
     const movie = await one('Movie', 'Metropolis');
     await unplayed(movie.Id);
     try {
       const page = await pageOf(movie);
-      expect(page.query('button', mark('mark.unwatched'))).toBeNull();
-      await page.press(page.find('button', mark('mark.watched')));
-      await run.until(() => page.find('button', mark('mark.unwatched')), { timeout: 10_000 });
-      expect(page.query('button', mark('mark.watched'))).toBeNull();
+      expect(act(page, 'watched').on).toBe(false);
+      await page.action('detail', 'watched');
+      await run.until(() => act(page, 'watched').on === true && !act(page, 'watched').busy, { timeout: 10_000 });
       expect((await userData(movie.Id)).Played).toBe(true);
 
-      await run.until(() => !page.find('button', mark('mark.unwatched')).props.busy);
-      await page.press(page.find('button', mark('mark.unwatched')));
-      await run.until(() => page.find('button', mark('mark.watched')), { timeout: 10_000 });
+      await page.action('detail', 'watched');
+      await run.until(() => act(page, 'watched').on === false && !act(page, 'watched').busy, { timeout: 10_000 });
       expect((await userData(movie.Id)).Played).toBe(false);
       expect(errors(page)).toEqual([]);
       expect(run.toasts).toEqual([]);
@@ -202,18 +200,17 @@ live('the pages of a title', () => {
     }
   });
 
-  test('adding a film to the favourites changes the button and the server, and back', async () => {
+  test('adding a film to the favourites changes its mark and the server, and back', async () => {
     const movie = await one('Movie', 'His Girl Friday');
     await unfavorite(movie.Id);
     try {
       const page = await pageOf(movie);
-      await page.press(page.find('button', mark('mark.favorite')));
-      await run.until(() => page.find('button', mark('mark.unfavorite')), { timeout: 10_000 });
+      await page.action('detail', 'favorite');
+      await run.until(() => act(page, 'favorite').on === true && !act(page, 'favorite').busy, { timeout: 10_000 });
       expect((await userData(movie.Id)).IsFavorite).toBe(true);
 
-      await run.until(() => !page.find('button', mark('mark.unfavorite')).props.busy);
-      await page.press(page.find('button', mark('mark.unfavorite')));
-      await run.until(() => page.find('button', mark('mark.favorite')), { timeout: 10_000 });
+      await page.action('detail', 'favorite');
+      await run.until(() => act(page, 'favorite').on === false && !act(page, 'favorite').busy, { timeout: 10_000 });
       expect((await userData(movie.Id)).IsFavorite).toBe(false);
       expect(run.toasts).toEqual([]);
       expect(run.errors).toEqual([]);
@@ -248,7 +245,7 @@ live('the pages of a title', () => {
     // The button of what is next, and the marks of the series.
     const next = page.query('button', (b: any) => b.props.kind === 'primary');
     if (next) expect(next.text).toMatch(/S\d+ E\d+/);
-    expect(page.query('button', mark('mark.watched')) ?? page.query('button', mark('mark.unwatched'))).not.toBeNull();
+    expect(act(page, 'watched')).toBeTruthy();
 
     await page.press(rows()[1]);
     await run.until(() => run.opened.length, { timeout: 10_000 });

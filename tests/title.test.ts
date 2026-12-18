@@ -41,9 +41,6 @@ async function press(run: Run, page: Surface, label: string) {
   return run.until(() => run.opened[before]);
 }
 
-/** A mark's button, free to be pressed: an icon alone, named by its label. */
-const markOf = (label: string) => (b: Node) => b.props.label === label && b.props.busy !== true;
-
 const choose = (page: Surface, label: string, value: string) => page.choose(page.find('select', label), value);
 
 describe('a film', () => {
@@ -77,7 +74,11 @@ describe('a film', () => {
       // One version: no picker for it. The soundtrack and the subtitles as the server has them.
       expect(page.query('select', s['pick.version'])).toBeNull();
       const soundtracks = [{ value: '2', label: 'English - AAC - Stereo - Default' }, { value: '3', label: 'Russian - AAC - Stereo' }];
-      expect(page.find('select', s['pick.audio']).props).toMatchObject({ value: '2', choices: soundtracks });
+      // The soundtrack and the subtitles are small buttons beside Play, each under its icon.
+      expect(page.find('select', s['pick.audio']).props).toMatchObject({ value: '2', choices: soundtracks, compact: true, icon: 'audio' });
+      expect(page.find('select', s['pick.subtitles']).props).toMatchObject({ compact: true, icon: 'subs' });
+      // Its wide picture across the top of the page.
+      expect(detail.props.backdrop).toContain(`/Items/${ID.charade}/Images/Backdrop?tag=backdrop-${ID.charade}`);
       expect(page.find('select', s['pick.subtitles']).props).toMatchObject({
         value: 'auto',
         choices: [
@@ -200,7 +201,9 @@ describe('a film', () => {
       const detail = page.find('detail', 'His Girl Friday');
       expect(detail.props.facts).toContainEqual({ text: s['fact.critics'].replace('{n}', '99'), tone: 'ok' });
       expect(detail.props.text).toStartWith('She learned about men from him!\n\n');
+      // No bar of its own: how far it was left is a line along the button that goes on.
       expect(page.query('progress')).toBeNull();
+      expect(page.find('button', (b) => b.props.kind === 'primary').props.progress).toBeCloseTo(600 / 5520, 5);
       const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
       expect(page.find('text', (x) => x.text === s['play.left'].replace('{time}', left))).toBeTruthy();
       const resume = s['play.resume'].replace('{time}', '10:00');
@@ -217,49 +220,54 @@ describe('a film', () => {
     });
   });
 
-  test('the marks change what the server keeps, and the buttons say what the next press does', async () => {
+  test('the marks stand at the end of the title\'s line, and a press changes what the server keeps', async () => {
     const fake = fakeJellyfin();
     await watch(viewer(fake), async (run) => {
       const s = run.strings;
       const page = await titlePage(run, 'Charade');
       const marked = (method: string, kind: string) => fake.sent(method, `/User${kind}Items/${ID.charade}`);
+      const on = () => Object.fromEntries((page.find('detail').props.actions as any[]).map((a) => [a.id, a.on]));
 
-      await page.press(page.find('button', markOf(s['mark.watched'])));
-      await run.until(() => page.find('button', markOf(s['mark.unwatched'])));
-      // The mark is named in a word; set, it stands out as a filled button.
-      expect(page.find('button', markOf(s['mark.unwatched']))).toMatchObject({ text: s['mark.watched_short'], props: { kind: 'normal' } });
-      expect(page.find('button', markOf(s['mark.favorite']))).toMatchObject({ text: s['mark.favorite_short'], props: { kind: 'quiet' } });
+      // Named in a word that stays the same, set or not; no buttons for them in the row that plays.
+      expect(page.find('detail').props.actions).toEqual([
+        { id: 'watched', icon: 'check', label: s['mark.watched_short'], on: false, busy: false },
+        { id: 'favorite', icon: 'heart', label: s['mark.favorite_short'], on: false, busy: false },
+      ]);
+      expect(page.query('button', s['mark.watched_short'])).toBeNull();
+
+      await page.action('detail', 'watched');
+      await run.until(() => on().watched === true);
       expect(fake.mark(ID.charade).Played).toBe(true);
       expect(marked('POST', 'Played').map((r) => r.query)).toEqual([{ userId: USER.id }]);
 
-      await page.press(await run.until(() => page.find('button', markOf(s['mark.unwatched']))));
-      await run.until(() => page.find('button', markOf(s['mark.watched'])));
+      await page.action('detail', 'watched');
+      await run.until(() => on().watched === false);
       expect(fake.mark(ID.charade).Played).toBe(false);
       expect(marked('DELETE', 'Played').length).toBe(1);
 
-      await page.press(await run.until(() => page.find('button', markOf(s['mark.favorite']))));
-      await run.until(() => page.find('button', markOf(s['mark.unfavorite'])));
+      await page.action('detail', 'favorite');
+      await run.until(() => on().favorite === true);
       expect(fake.mark(ID.charade).IsFavorite).toBe(true);
       expect(marked('POST', 'Favorite').length).toBe(1);
 
-      await page.press(await run.until(() => page.find('button', markOf(s['mark.unfavorite']))));
-      await run.until(() => page.find('button', markOf(s['mark.favorite'])));
+      await page.action('detail', 'favorite');
+      await run.until(() => on().favorite === false);
       expect(fake.mark(ID.charade).IsFavorite).toBe(false);
       expect(marked('DELETE', 'Favorite').length).toBe(1);
       expect(run.toasts).toEqual([]);
     });
   });
 
-  test('a mark the server did not take is said in a notice, and the button stays as it was', async () => {
+  test('a mark the server did not take is said in a notice, and it stays as it was', async () => {
     const fake = fakeJellyfin();
     await watch(viewer(fake), async (run) => {
       const s = run.strings;
       const page = await titlePage(run, 'Charade');
       fake.fail(500, /^\/UserFavoriteItems\//);
-      await page.press(page.find('button', markOf(s['mark.favorite'])));
+      await page.action('detail', 'favorite');
       await run.until(() => run.toasts.length);
       expect(run.toasts).toEqual([s['error.unreachable']]);
-      expect(page.find('button', markOf(s['mark.favorite']))).toBeTruthy();
+      expect((page.find('detail').props.actions as any[])[1]).toMatchObject({ id: 'favorite', on: false });
       expect(fake.mark(ID.charade).IsFavorite).toBe(false);
     });
   });
@@ -425,8 +433,8 @@ describe('a series', () => {
       const s = run.strings;
       const page = await titlePage(run, SERIES);
       await run.until(() => episodes(page, run).length === 2);
-      await page.press(page.find('button', markOf(s['mark.watched'])));
-      await run.until(() => page.find('button', markOf(s['mark.unwatched'])));
+      await page.action('detail', 'watched');
+      await run.until(() => (page.find('detail').props.actions as any[])[0].on === true);
       expect(fake.sent('POST', `/UserPlayedItems/${ID.series}`).length).toBe(1);
       for (const id of [ID.special, ID.s1e1, ID.s1e2, ID.s2e1, ID.s2e2]) expect(fake.mark(id).Played, id).toBe(true);
       await run.until(() => episodes(page, run).every((c) => c.props.watched === true));

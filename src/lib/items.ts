@@ -88,6 +88,13 @@ export function picture(api: Api, item: Item, wide = false): string | undefined 
   return api.image(item.Id, 'Primary', tags.Primary, 320);
 }
 
+/** The wide picture across the top of a title's page: its own backdrop, an episode's series'. */
+export function backdrop(api: Api, item: Item): string | undefined {
+  if (item.BackdropImageTags?.length) return api.image(item.Id, 'Backdrop', item.BackdropImageTags[0], 1280);
+  if (item.ParentBackdropItemId && item.ParentBackdropImageTags?.length) return api.image(item.ParentBackdropItemId, 'Backdrop', item.ParentBackdropImageTags[0], 1280);
+  return undefined;
+}
+
 /**
  * The picture of a card of "Continue watching" and "Next up", chosen as Jellyfin's own client chooses it for
  * those rows: the artwork that carries the title (the item's thumb, then its series', then its parent's), then a

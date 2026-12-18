@@ -3,7 +3,7 @@
   import { t } from '@frameplayer/plugin';
   import { onDestroy, untrack } from 'svelte';
   import type { Item } from '../jellyfin/types';
-  import { cardOf, seenOf, facts, overview, picture, secondName } from '../lib/items';
+  import { backdrop, cardOf, seenOf, facts, overview, picture, secondName } from '../lib/items';
   import { collection } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
@@ -59,6 +59,7 @@
   facts={facts(item)}
   text={overview(item)}
   image={picture(api, item)}
+  backdrop={backdrop(api, item)}
   back={t('back')}
   onback={nav.back}
 >
