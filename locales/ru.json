@@ -51,6 +51,7 @@
   "time.hours": "{h} ч",
   "time.hours_minutes": "{h} ч {m} мин",
   "fact.critics": "Критики {n}%",
+  "title.tagline": "«{text}»",
   "fact.rating": "Оценка зрителей",
   "list.separator": ", ",
   "error.address": "Это не адрес сервера",

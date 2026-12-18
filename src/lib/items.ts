@@ -228,8 +228,18 @@ export function facts(item: Item): Fact[] {
   return out.slice(0, 12).map((fact) => (typeof fact === 'string' ? cut(fact, 80)! : { ...fact, text: cut(fact.text, 80)! }));
 }
 
-/** The description of a title, as long as its page takes: its tagline first, a paragraph of its own. */
-export const overview = (item: Item): string | undefined => cut([item.Taglines?.[0]?.trim(), item.Overview].filter(Boolean).join('\n\n'), 4000);
+/** A title's tagline in the quotation marks of the viewer's language; one that came quoted is left as it is. */
+function tagline(item: Item): string | undefined {
+  const text = item.Taglines?.[0]?.trim();
+  if (!text) return undefined;
+  return /^["'“«„「『]/.test(text) ? text : t('title.tagline', { text });
+}
+
+/**
+ * The description of a title, as long as its page takes: its tagline first, in quotation marks, a paragraph of its
+ * own. The player draws the break without an empty line, so the marks are what tells the tagline from the plot.
+ */
+export const overview = (item: Item): string | undefined => cut([tagline(item), item.Overview].filter(Boolean).join('\n\n'), 4000);
 
 /** The name over a title's page: an episode's page is named by its series, as its card is. */
 export const pageName = (item: Item): string => names(item).title;

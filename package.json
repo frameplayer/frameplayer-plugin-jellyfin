@@ -2,6 +2,8 @@
   "name": "frameplayer-plugin-jellyfin",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "Evgenii Zakharov",
   "type": "module",
   "scripts": {
     "dev": "fp-plugin dev",

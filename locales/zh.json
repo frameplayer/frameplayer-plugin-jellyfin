@@ -51,6 +51,7 @@
   "time.hours": "{h} 小时",
   "time.hours_minutes": "{h} 小时 {m} 分钟",
   "fact.critics": "影评 {n}%",
+  "title.tagline": "「{text}」",
   "fact.rating": "观众评分",
   "list.separator": "、",
   "error.address": "这不是服务器地址",

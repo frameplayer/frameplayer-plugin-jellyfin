@@ -197,10 +197,10 @@ describe('a film', () => {
     await watch(viewer(fake), async (run) => {
       const s = run.strings;
       const page = await titlePage(run, 'His Girl Friday');
-      // The critics' score in words, the tagline as the description's first paragraph.
+      // The critics' score in words, the tagline in quotation marks as the description's first paragraph.
       const detail = page.find('detail', 'His Girl Friday');
       expect(detail.props.facts).toContainEqual({ text: s['fact.critics'].replace('{n}', '99'), tone: 'ok' });
-      expect(detail.props.text).toStartWith('She learned about men from him!\n\n');
+      expect(detail.props.text).toStartWith('“She learned about men from him!”\n\n');
       // No bar of its own: how far it was left is a line along the button that goes on.
       expect(page.query('progress')).toBeNull();
       expect(page.find('button', (b) => b.props.kind === 'primary').props.progress).toBeCloseTo(600 / 5520, 5);

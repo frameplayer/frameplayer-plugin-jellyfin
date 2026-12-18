@@ -51,6 +51,7 @@
   "time.hours": "{h} h",
   "time.hours_minutes": "{h} h {m} min",
   "fact.critics": "Critics {n}%",
+  "title.tagline": "“{text}”",
   "fact.rating": "Community rating",
   "list.separator": ", ",
   "error.address": "This is not a server address",

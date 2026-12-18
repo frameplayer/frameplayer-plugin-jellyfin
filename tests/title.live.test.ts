@@ -92,7 +92,7 @@ live('the pages of a title', () => {
     expect(detail.props.image).toContain(`/Items/${movie.Id}/Images/Primary`);
     expect(detail.props.back).toBe(run.strings.back);
     // The tagline opens the description, a paragraph of its own.
-    expect(detail.props.text).toStartWith('Is anyone really who they seem to be?\n\n');
+    expect(detail.props.text).toStartWith('“Is anyone really who they seem to be?”\n\n');
     // One version: nothing to choose.
     expect(page.query('select', run.strings['pick.version'])).toBeNull();
     expect(page.query('button', run.strings['play.restart'])).toBeNull();
