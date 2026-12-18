@@ -88,3 +88,12 @@ export function clock(seconds: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
+
+/**
+ * Whether the player is at least `2.0.0-beta.<beta>`: what it leaves out when it is older is then said another way.
+ * A version that is not one of those betas is a later player.
+ */
+export function playerSince(version: string | undefined, beta: number): boolean {
+  const older = /^2\.0\.0-beta\.(\d+)$/.exec(version ?? '');
+  return !older || Number(older[1]) >= beta;
+}

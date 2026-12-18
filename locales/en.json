@@ -51,6 +51,7 @@
   "time.hours": "{h} h",
   "time.hours_minutes": "{h} h {m} min",
   "fact.critics": "Critics {n}%",
+  "fact.rating": "Community rating",
   "list.separator": ", ",
   "error.address": "This is not a server address",
   "error.not_allowed": "The player was not allowed to connect to this address",

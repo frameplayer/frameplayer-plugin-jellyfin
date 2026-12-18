@@ -72,7 +72,7 @@ describe('a film', () => {
       const s = run.strings;
       const page = await titlePage(run, 'Charade');
       const detail = page.find('detail', 'Charade');
-      expect(detail.props.facts).toEqual(['1963', 'Comedy, Mystery', '1 h 10 min', 'NR', '★ 7.7', '1080p']);
+      expect(detail.props.facts).toEqual(['1963', 'Comedy, Mystery', '1 h 10 min', 'NR', { text: '7.7', icon: 'star', label: s['fact.rating'] }, '1080p']);
       expect(detail.props.text).toBe('About Charade.');
       // One version: no picker for it. The soundtrack and the subtitles as the server has them.
       expect(page.query('select', s['pick.version'])).toBeNull();
@@ -198,7 +198,7 @@ describe('a film', () => {
       const page = await titlePage(run, 'His Girl Friday');
       // The critics' score in words, the tagline as the description's first paragraph.
       const detail = page.find('detail', 'His Girl Friday');
-      expect(detail.props.facts).toContain(s['fact.critics'].replace('{n}', '99'));
+      expect(detail.props.facts).toContainEqual({ text: s['fact.critics'].replace('{n}', '99'), tone: 'ok' });
       expect(detail.props.text).toStartWith('She learned about men from him!\n\n');
       expect(page.query('progress')).toBeNull();
       const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
@@ -338,7 +338,7 @@ describe('a series', () => {
       const seasons = [{ value: ID.specials, label: 'Specials' }, { value: ID.season1, label: 'Season 1' }, { value: ID.season2, label: 'Season 2' }];
       expect(tabs.props.choices).toEqual(seasons);
       expect(tabs.props.value).toBe(ID.season1);
-      expect(page.find('detail', SERIES).props.facts).toEqual(['1962 – 1971', 'Comedy', 'TV-G', '★ 6.9']);
+      expect(page.find('detail', SERIES).props.facts).toEqual(['1962 – 1971', 'Comedy', 'TV-G', { text: '6.9', icon: 'star', label: run.strings['fact.rating'] }]);
       await run.until(() => episodes(page, run).length === 2);
       expect(episodes(page, run).map((c) => [c.props.id, c.props.title, c.props.subtitle, c.props.watched])).toEqual([
         [ID.s1e1, '1. The Clampetts Strike Oil', '26 min', true], [ID.s1e2, '2. Getting Settled', '26 min', undefined],

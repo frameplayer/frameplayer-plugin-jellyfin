@@ -3,17 +3,23 @@
 // Pure: everything here turns what the server said into what a tag is given, with `api` for a picture's address
 // and `t` for the plugin's own words. Nothing is asked of the server here.
 
-import { t } from '@frameplayer/plugin';
+import { app, t } from '@frameplayer/plugin';
 import type { Api } from '../jellyfin/api';
 import type { Item, MediaSource, MediaStream, Person } from '../jellyfin/types';
-import { cut, toSeconds } from './util';
+import { cut, playerSince, toSeconds } from './util';
 
 /** A fact's colour by meaning, as `fp-card` takes it. */
 export type Tone = 'normal' | 'muted' | 'accent' | 'ok' | 'warn' | 'error';
 export interface Mark {
   text: string;
   tone?: Tone;
+  /** An icon of the player before the text. */
+  icon?: 'star';
+  /** What the icon stands for, under the pointer and for a screen reader. */
+  label?: string;
 }
+/** A fact of a title's page: a text, or a mark as a card's. */
+export type Fact = string | Mark;
 
 /** What an `fp-card` is given for an item: spread it, `<fp-card {...card} onpress={…} />`. */
 export interface CardProps {
@@ -189,8 +195,10 @@ export function episodeRow(api: Api, episode: Item): CardProps & { text?: string
  * The facts of a title, each one part of a line the player draws with a dot between them: the years, the genres as
  * one fact, the running time, the age rating, the ratings, what the picture is.
  */
-export function facts(item: Item): string[] {
-  const out: string[] = [];
+export function facts(item: Item): Fact[] {
+  // A player before 2.0.0-beta.104 leaves a mark out of the line: there the ratings are said as texts.
+  const marks = playerSince(app.version, 104);
+  const out: Fact[] = [];
   const when = years(item);
   if (when) out.push(when);
   const genres = (item.Genres ?? []).slice(0, 3);
@@ -198,11 +206,19 @@ export function facts(item: Item): string[] {
   const length = runtime(item.RunTimeTicks);
   if (length) out.push(length);
   if (item.OfficialRating) out.push(item.OfficialRating);
-  if (typeof item.CommunityRating === 'number' && item.CommunityRating > 0) out.push(`★ ${item.CommunityRating.toFixed(1)}`);
-  if (typeof item.CriticRating === 'number') out.push(t('fact.critics', { n: Math.round(item.CriticRating) }));
+  if (typeof item.CommunityRating === 'number' && item.CommunityRating > 0) {
+    const rating = item.CommunityRating.toFixed(1);
+    // The player's star, yellow.
+    out.push(marks ? { text: rating, icon: 'star', label: t('fact.rating') } : `★ ${rating}`);
+  }
+  if (typeof item.CriticRating === 'number') {
+    const text = t('fact.critics', { n: Math.round(item.CriticRating) });
+    // Fresh or not, the way the critics' site colours it.
+    out.push(marks ? { text, tone: item.CriticRating >= 60 ? 'ok' : 'error' } : text);
+  }
   const picture = quality(item.MediaSources?.[0]?.MediaStreams);
   if (picture.length) out.push(picture.join(' '));
-  return out.slice(0, 12).map((fact) => cut(fact, 80)!);
+  return out.slice(0, 12).map((fact) => (typeof fact === 'string' ? cut(fact, 80)! : { ...fact, text: cut(fact.text, 80)! }));
 }
 
 /** The description of a title, as long as its page takes: its tagline first, a paragraph of its own. */

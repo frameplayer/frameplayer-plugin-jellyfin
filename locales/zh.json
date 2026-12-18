@@ -51,6 +51,7 @@
   "time.hours": "{h} 小时",
   "time.hours_minutes": "{h} 小时 {m} 分钟",
   "fact.critics": "影评 {n}%",
+  "fact.rating": "观众评分",
   "list.separator": "、",
   "error.address": "这不是服务器地址",
   "error.not_allowed": "播放器未获准连接此地址",

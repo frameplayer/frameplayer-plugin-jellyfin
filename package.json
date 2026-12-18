@@ -11,7 +11,7 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "@frameplayer/plugin": "^0.1.0-beta.4"
+    "@frameplayer/plugin": "^0.1.0-beta.5"
   },
   "description": "Jellyfin for Frame Player 2: browse and play your own server"
 }

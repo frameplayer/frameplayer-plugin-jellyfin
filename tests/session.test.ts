@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { startPlugin } from '@frameplayer/plugin/test';
-import { serverAddress } from '../src/lib/util';
+import { playerSince, serverAddress } from '../src/lib/util';
 import { fakeJellyfin, SERVER, SERVER_ID, SERVER_NAME, SERVER_VERSION, USER } from './fake-jellyfin';
 
 type Run = Awaited<ReturnType<typeof startPlugin>>;
@@ -371,4 +371,13 @@ describe('a sign-in that ended', () => {
       expect(fake.requests).toEqual([]);
     });
   });
+});
+
+test('a player before a beta is told from one at or after it, and anything else is a later player', () => {
+  expect(playerSince('2.0.0-beta.103', 104)).toBe(false);
+  expect(playerSince('2.0.0-beta.104', 104)).toBe(true);
+  expect(playerSince('2.0.0-beta.110', 104)).toBe(true);
+  expect(playerSince('2.0.0', 104)).toBe(true);
+  expect(playerSince('2.1.3', 104)).toBe(true);
+  expect(playerSince(undefined, 104)).toBe(true);
 });
