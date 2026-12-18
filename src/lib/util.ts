@@ -12,8 +12,9 @@ export const JELLYFIN_PORT = 8096;
 /**
  * A server's address as typed, made whole: a scheme where there is none, a port where an http one has none, no
  * slash at the end. Without a scheme, digits, a bare name or one with a port is taken for a server at home (http),
- * a public name without a port for one behind HTTPS. An http address without a port is Jellyfin's own, 8096; an
- * https one without a port stays at 443, where a server behind a proxy is. A path is kept (`/jellyfin`).
+ * a public name without a port, or anything at 443 or 8920, for one behind HTTPS. An http address without a port
+ * is Jellyfin's own, 8096; an https one without a port stays at 443, where a server behind a proxy is. A path is
+ * kept (`/jellyfin`), less the web client's own pages (`/web/…`), which is what a browser's address ends with.
  * Null for what is no address.
  */
 export function serverAddress(typed: unknown): string | null {
@@ -21,8 +22,10 @@ export function serverAddress(typed: unknown): string | null {
   if (!text) return null;
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
     const host = text.split('/')[0];
-    const local = /:\d+$/.test(host) || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^\[.*\]/.test(host) || !host.includes('.') || /\.(local|lan|home|internal)$/i.test(host);
-    text = (local ? 'http://' : 'https://') + text;
+    // The ports of https, the usual one and Jellyfin's own, say so themselves.
+    const secure = /:(443|8920)$/.test(host);
+    const home = /:\d+$/.test(host) || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^\[.*\]/.test(host) || !host.includes('.') || /\.(local|lan|home|internal)$/i.test(host);
+    text = (home && !secure ? 'http://' : 'https://') + text;
   }
   let url: URL;
   try {
@@ -35,7 +38,8 @@ export function serverAddress(typed: unknown): string | null {
   // The port as typed, `:80` included: the URL parser drops a scheme's usual port, so it is read from the text.
   const typedPort = /^[a-z][a-z0-9+.-]*:\/\/(?:\[[^\]]*\]|[^/:?#]*):(\d+)/i.test(text);
   if (url.protocol === 'http:' && !typedPort) url.port = String(JELLYFIN_PORT);
-  return (url.origin + url.pathname).replace(/\/+$/, '');
+  // An address copied from the browser: the server is what stands before its web client's pages.
+  return (url.origin + url.pathname.replace(/\/web(\/.*)?$/i, '')).replace(/\/+$/, '');
 }
 
 /** The origin of an address, '' for what is none. `app.origins` always name their port; this compares them. */
@@ -65,6 +69,15 @@ export function newDeviceId(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A text no longer than a tag takes, cut at a word with an ellipsis; undefined for none. */
+export function cut(text: string | undefined | null, most: number): string | undefined {
+  if (!text) return undefined;
+  if (text.length <= most) return text;
+  const part = text.slice(0, most - 1);
+  const at = part.lastIndexOf(' ');
+  return `${(at > most * 0.8 ? part.slice(0, at) : part).trimEnd()}…`;
 }
 
 /** "1:02:03", "2:03": a place in a film. */

@@ -6,7 +6,7 @@
 import { t } from '@frameplayer/plugin';
 import type { Api } from '../jellyfin/api';
 import type { Item, MediaSource, MediaStream, Person } from '../jellyfin/types';
-import { toSeconds } from './util';
+import { cut, toSeconds } from './util';
 
 /** A fact's colour by meaning, as `fp-card` takes it. */
 export type Tone = 'normal' | 'muted' | 'accent' | 'ok' | 'warn' | 'error';
@@ -114,9 +114,9 @@ export function years(item: Item): string {
 /** The two lines of a card: an episode is named by its series first. */
 export function names(item: Item): { title: string; subtitle?: string } {
   if (item.Type === 'Episode') {
-    return { title: item.SeriesName || item.Name || '', subtitle: [episodeCode(item), item.Name].filter(Boolean).join(' · ') || undefined };
+    return { title: cut(item.SeriesName || item.Name, 300) ?? '', subtitle: cut([episodeCode(item), item.Name].filter(Boolean).join(' · '), 300) };
   }
-  return { title: item.Name || '', subtitle: years(item) || undefined };
+  return { title: cut(item.Name, 300) ?? '', subtitle: years(item) || undefined };
 }
 
 /** What plays as one line, for the player's title bar and its history. */
@@ -176,9 +176,9 @@ export function cardOf(api: Api, item: Item, shape: CardShape = 'poster'): CardP
 export function episodeRow(api: Api, episode: Item): CardProps & { text?: string } {
   return {
     id: episode.Id,
-    title: typeof episode.IndexNumber === 'number' ? `${episode.IndexNumber}. ${episode.Name || ''}` : episode.Name || '',
+    title: cut(typeof episode.IndexNumber === 'number' ? `${episode.IndexNumber}. ${episode.Name || ''}` : episode.Name, 300) ?? '',
     subtitle: runtime(episode.RunTimeTicks) || undefined,
-    text: episode.Overview || undefined,
+    text: cut(episode.Overview, 600),
     image: picture(api, episode, true),
     progress: progress(episode),
     watched: episode.UserData?.Played === true || undefined,
@@ -202,13 +202,16 @@ export function facts(item: Item): string[] {
   if (typeof item.CriticRating === 'number') out.push(`🍅 ${Math.round(item.CriticRating)}%`);
   const picture = quality(item.MediaSources?.[0]?.MediaStreams);
   if (picture.length) out.push(picture.join(' '));
-  return out;
+  return out.slice(0, 12).map((fact) => cut(fact, 80)!);
 }
+
+/** The description of a title, as long as its page takes. */
+export const overview = (item: Item): string | undefined => cut(item.Overview, 4000);
 
 /** The second name of a title over its page: an episode's code and name, a film's original name. */
 export function secondName(item: Item): string | undefined {
-  if (item.Type === 'Episode') return [episodeCode(item), item.Name].filter(Boolean).join(' · ') || undefined;
-  return item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : undefined;
+  if (item.Type === 'Episode') return cut([episodeCode(item), item.Name].filter(Boolean).join(' · '), 300);
+  return item.OriginalTitle && item.OriginalTitle !== item.Name ? cut(item.OriginalTitle, 300) : undefined;
 }
 
 /** The season a series' page opens on: the one asked for, else the first with something unwatched, else the first. */

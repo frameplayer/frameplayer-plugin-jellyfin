@@ -168,4 +168,6 @@ export interface PlayState {
   PositionTicks?: number;
   IsPaused?: boolean;
   EventName?: string;
+  /** With a stop: it never played, so where the viewer was before stays. */
+  Failed?: boolean;
 }

@@ -18,6 +18,8 @@ export interface Account {
   server: string;
   deviceId: string;
   userId?: string;
+  /** The server's version, "10.10.3", when it said. */
+  version?: string;
 }
 
 export class Unauthorized extends Error {
@@ -97,19 +99,13 @@ export function connect(account: Account, token: string | null) {
   const get = <T>(path: string, params?: Record<string, QueryValue>) => call<T>('GET', path, params);
   const post = <T>(path: string, body?: unknown, params?: Record<string, QueryValue>) => call<T>('POST', path, params, body ?? {});
 
-  // Servers before 10.9 have some things under the user's own path. The newer way is tried first, and which one
-  // answered is remembered for the run.
-  const older = new Set<string>();
-  async function either<T>(name: string, method: string, path: string, legacy: string, params?: Record<string, QueryValue>): Promise<T> {
-    if (!older.has(name)) {
-      try {
-        return await call<T>(method, path, { userId: uid(), ...params }, method === 'GET' || method === 'DELETE' ? undefined : {});
-      } catch (e) {
-        if (!(e instanceof ServerError) || (e.status !== 404 && e.status !== 405)) throw e;
-        older.add(name);
-      }
-    }
-    return call<T>(method, `/Users/${uid()}${legacy}`, params, method === 'GET' || method === 'DELETE' ? undefined : {});
+  // Servers before 10.9 have some things under the user's own path. Which way is the server's is read from its
+  // version, never from a refusal: a film that is gone answers 404 on both.
+  const [major = 99, minor = 0] = String(account.version ?? '').split('.').map(Number);
+  const older = major < 10 || (major === 10 && minor < 9);
+  function either<T>(method: string, path: string, legacy: string, params?: Record<string, QueryValue>): Promise<T> {
+    const body = method === 'GET' || method === 'DELETE' ? undefined : {};
+    return older ? call<T>(method, `/Users/${uid()}${legacy}`, params, body) : call<T>(method, path, { userId: uid(), ...params }, body);
   }
 
   const card = { fields: CARD_FIELDS, enableImageTypes: CARD_IMAGES, enableUserData: true, imageTypeLimit: 1 };
@@ -124,17 +120,18 @@ export function connect(account: Account, token: string | null) {
     login: (username: string, password: string) => post<AuthResult>('/Users/AuthenticateByName', { Username: username, Pw: password }),
     logout: () => post<null>('/Sessions/Logout'),
     quickConnectEnabled: () => get<boolean>('/QuickConnect/Enabled'),
-    quickConnectStart: () => post<{ Secret?: string; Code?: string }>('/QuickConnect/Initiate'),
+    /** Asked with POST since 10.9, with GET before it. */
+    quickConnectStart: () => (older ? get : post)<{ Secret?: string; Code?: string }>('/QuickConnect/Initiate'),
     quickConnectState: (secret: string) => get<{ Authenticated?: boolean }>('/QuickConnect/Connect', { secret }),
     quickConnectFinish: (secret: string) => post<AuthResult>('/Users/AuthenticateWithQuickConnect', { Secret: secret }),
 
     // ---- Lists ----
 
-    libraries: () => either<Items>('views', 'GET', '/UserViews', '/Views'),
-    resume: (limit = 16) => either<Items>('resume', 'GET', '/UserItems/Resume', '/Items/Resume', { limit, mediaTypes: 'Video', ...card }),
+    libraries: () => either<Items>('GET', '/UserViews', '/Views'),
+    resume: (limit = 16) => either<Items>('GET', '/UserItems/Resume', '/Items/Resume', { limit, mediaTypes: 'Video', ...card }),
     /** `resumable` false: without the episode that is under way, which "continue watching" has. */
     nextUp: (limit = 16, seriesId?: string, resumable = true) => get<Items>('/Shows/NextUp', { userId: uid(), limit, seriesId, enableResumable: resumable, ...card }),
-    latest: (parentId: string, limit = 16) => either<Item[]>('latest', 'GET', '/Items/Latest', '/Items/Latest', { parentId, limit, ...card }),
+    latest: (parentId: string, limit = 16) => either<Item[]>('GET', '/Items/Latest', '/Items/Latest', { parentId, limit, ...card }),
 
     items({ parentId, start = 0, limit = 60, kinds = 'Movie,Series', sortBy = 'SortName', descending = false, unplayed, favorite, genre, personId, recursive = true }: Listing) {
       const filters = [unplayed && 'IsUnplayed', favorite && 'IsFavorite'].filter(Boolean) as string[];
@@ -155,18 +152,19 @@ export function connect(account: Account, token: string | null) {
 
     // ---- One title ----
 
-    item: (id: string) => either<Item>('item', 'GET', `/Items/${id}`, `/Items/${id}`, { fields: PAGE_FIELDS }),
+    item: (id: string) => either<Item>('GET', `/Items/${id}`, `/Items/${id}`, { fields: PAGE_FIELDS }),
     seasons: (seriesId: string) => get<Items>(`/Shows/${seriesId}/Seasons`, { userId: uid(), enableUserData: true, fields: 'ChildCount' }),
     /** A season's episodes, or with no season every episode of the series, in its order. */
     episodes: (seriesId: string, seasonId?: string, fields = 'Overview,MediaStreams,CommunityRating') =>
-      get<Items>(`/Shows/${seriesId}/Episodes`, { userId: uid(), seasonId, fields, enableUserData: true, enableImageTypes: 'Primary,Thumb', imageTypeLimit: 1 }),
+      // Without the ones the server only knows of: nothing of them plays.
+      get<Items>(`/Shows/${seriesId}/Episodes`, { userId: uid(), seasonId, fields, isMissing: false, enableUserData: true, enableImageTypes: 'Primary,Thumb', imageTypeLimit: 1 }),
     /** Where the opening and the credits are, where the server knows (10.10 and later, with a plugin that finds them). */
     segments: (id: string) => get<{ Items?: MediaSegment[] }>(`/MediaSegments/${id}`),
 
     // ---- The viewer's marks ----
 
-    setPlayed: (id: string, played: boolean) => either<UserData>('played', played ? 'POST' : 'DELETE', `/UserPlayedItems/${id}`, `/PlayedItems/${id}`),
-    setFavorite: (id: string, favorite: boolean) => either<UserData>('favorite', favorite ? 'POST' : 'DELETE', `/UserFavoriteItems/${id}`, `/FavoriteItems/${id}`),
+    setPlayed: (id: string, played: boolean) => either<UserData>(played ? 'POST' : 'DELETE', `/UserPlayedItems/${id}`, `/PlayedItems/${id}`),
+    setFavorite: (id: string, favorite: boolean) => either<UserData>(favorite ? 'POST' : 'DELETE', `/UserFavoriteItems/${id}`, `/FavoriteItems/${id}`),
 
     // ---- Playing ----
 
@@ -193,8 +191,11 @@ export function connect(account: Account, token: string | null) {
       const container = (source.Container || 'mkv').split(',')[0];
       return `${account.server}/Videos/${id}/stream.${container}${query({ static: true, mediaSourceId: source.Id, deviceId: account.deviceId, playSessionId, tag: source.ETag })}`;
     },
-    /** A stream the server makes for this player: the address is the server's own, as it gave it. */
-    transcodeUrl: (source: MediaSource): string => account.server + source.TranscodingUrl,
+    /**
+     * A stream the server makes for this player: the address is the server's own, less the token it writes into
+     * it. The header says who asks, and an address is what ends up in logs.
+     */
+    transcodeUrl: (source: MediaSource): string => account.server + String(source.TranscodingUrl).replace(/([?&])api_?key=[^&]*&?/gi, '$1').replace(/[?&]$/, ''),
     /** A subtitle track as a file of its own: one beside the film, or one the server takes out of it. */
     subtitleUrl: (id: string, sourceId: string, index: number, format: string): string => `${account.server}/Videos/${id}/${sourceId}/Subtitles/${index}/0/Stream.${format}`,
     /** What goes with the film's own requests. */

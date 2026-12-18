@@ -136,12 +136,30 @@ live('a real server', () => {
     await server(`/UserPlayedItems/${movie.Id}?userId=${userId}`, { method: 'DELETE' });
   });
 
+  test('a film closed before it began keeps the place it was left at', async () => {
+    const [movie] = await items('includeItemTypes=Movie&searchTerm=Charade');
+    try {
+      await film(movie.Id);
+      const event = { key: movie.Id, source: serverId, session: 21, duration: 420, paused: false };
+      await run.playback({ ...event, type: 'started', position: 0 });
+      await run.playback({ ...event, type: 'stopped', position: 150 });
+      await film(movie.Id);
+      await run.playback({ ...event, session: 22, type: 'stopped', position: 0 });
+      const after = await server(`/Items/${movie.Id}?userId=${userId}`);
+      expect(Math.round(after.UserData.PlaybackPositionTicks / 10_000_000)).toBe(150);
+    } finally {
+      await server(`/UserPlayedItems/${movie.Id}?userId=${userId}`, { method: 'POST' });
+      await server(`/UserPlayedItems/${movie.Id}?userId=${userId}`, { method: 'DELETE' });
+    }
+  });
+
   test('under a limit of quality the server converts, with every text track as a file and the soundtracks as variants', async () => {
     const limited = await start({ quality: 1_500_000 });
     try {
       const [movie] = await items('includeItemTypes=Movie&searchTerm=Night%20of%20the%20Living');
       const made = (await limited.open({ key: movie.Id, source: serverId })) as Film;
       expect(made.url).toContain('.m3u8');
+      expect(made.url).not.toContain(token);
       expect(made.subtitles?.length).toBe(3);
       expect(made.variants?.length).toBe(2);
       const playlist = await fetch(made.url, { headers: made.headers });

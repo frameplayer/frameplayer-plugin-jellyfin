@@ -70,7 +70,7 @@
   ]);
 
   $effect(() => {
-    Object.assign(keep, { view, items: answered ? items : undefined, total, read, ended, turn, genres: genreList });
+    Object.assign(keep, { view, items: answered ? items : undefined, total, read, ended, turn, genres: genreList.length ? genreList : undefined });
   });
 
   const ask = (start: number, limit: number) =>

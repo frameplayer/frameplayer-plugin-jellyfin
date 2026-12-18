@@ -21,15 +21,25 @@ interface Playing {
   choice: Choice;
   /** It failed once and was put in again: a second failure is the viewer's to see. */
   retried?: boolean;
+  /** Something of it was seen: until then a stop says nothing of where the viewer is. */
+  began?: boolean;
+  /** It played to its end, and the server was told: the `stopped` that follows has nothing to add. */
+  ended?: boolean;
 }
 
 /** Films handed to the player, by key, until it says which opening they are; then by its number. */
 const pending = new Map<string, Playing>();
 const playing = new Map<number, Playing>();
+/** The highest opening known: a later one has a higher number, so an event of a lower one is not of a film just handed over. */
+let newest = 0;
 /** Reports go one after another: a pause must not overtake the start it follows. */
 let reports: Promise<unknown> = Promise.resolve();
+/** How many reports wait their turn. */
+let queued = 0;
 /** How long one report may take: a server that hangs must not hold the next ones, nor the player's own call. */
 const REPORT_MS = 8000;
+/** How long the player is made to wait for the last word about a film. */
+const LAST_MS = 10_000;
 
 /** What the player decodes, asked of it once. A player that cannot say gives none, which the server reads as "any". */
 let decoders: Partial<Capabilities> | null = null;
@@ -82,7 +92,8 @@ function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
       api.playbackInfo(id, deviceProfile(decodes, most), {
         MaxStreamingBitrate: most,
         StartTimeTicks: 0,
-        MediaSourceId: choice.sourceId,
+        // Named always: the server reads a choice of tracks only beside the version they are of.
+        MediaSourceId: choice.sourceId ?? item.MediaSources?.[0]?.Id,
         AudioStreamIndex: choice.audio,
         SubtitleStreamIndex: choice.subtitle === 'off' ? -1 : choice.subtitle,
         ...(how.convert && { EnableDirectPlay: false, EnableDirectStream: false }),
@@ -100,10 +111,13 @@ function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
 function claim(session: number, key: string): Playing | undefined {
   const known = playing.get(session);
   if (known) return known;
+  // An opening older than one already known is over: what waits under this key is the next one's.
+  if (session < newest) return undefined;
   const now = pending.get(key);
   if (!now) return undefined;
   pending.delete(key);
   playing.set(session, now);
+  newest = session;
   return now;
 }
 
@@ -165,10 +179,20 @@ export async function reopen(request: Parameters<NonNullable<import('@frameplaye
   }
 }
 
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
 function report(name: string, send: () => Promise<unknown>): Promise<unknown> {
-  const within = () => Promise.race([send(), new Promise((done) => setTimeout(done, REPORT_MS))]);
-  reports = reports.then(within).catch((e) => log.warn(`${name}:`, String((e as Error)?.message ?? e)));
+  queued++;
+  reports = reports
+    .then(() => Promise.race([send(), wait(REPORT_MS)]))
+    .catch((e) => log.warn(`${name}:`, String((e as Error)?.message ?? e)))
+    .finally(() => queued--);
   return reports;
+}
+
+/** Where the film is, told unless the server is behind already: the next one says the same, later. */
+function tick(name: string, send: () => Promise<unknown>): void {
+  if (!queued) void report(name, send);
 }
 
 /** The stream did not begin: once, the server is asked for another one, converted when the file as it is was tried. */
@@ -200,14 +224,27 @@ export function playback(event: PlaybackEvent): void | Promise<void> {
     if (kind === 'subtitle') made.state.SubtitleStreamIndex = place ? (made.tracks.subtitle[place - 1] ?? made.state.SubtitleStreamIndex) : -1;
   }
   const state: PlayState = { ...made.state, PositionTicks: toTicks(event.position), IsPaused: event.paused === true };
+  if (event.type === 'started' || (event.type !== 'failed' && event.position > 0)) now.began = true;
+  // Gone back from the end and playing on: the opening has more to say, and its stop is told again.
+  if (now.ended && (event.type === 'progress' || event.type === 'resumed')) now.ended = false;
+  /** The last word about the opening, which the player waits for, but not for long. */
+  const last = (failed = false) => {
+    const told = report('report stop', () => api.reportStop(failed ? { ...state, Failed: true } : state)).then(() => {
+      // Another stream of the same film took over: the viewer is still watching it.
+      if (!event.replacedBy) jf.touch();
+    });
+    return Promise.race([told, wait(LAST_MS)]);
+  };
 
   switch (event.type) {
     case 'started':
       void report('report start', () => api.reportStart(state));
       return;
     case 'progress':
+      tick('report progress', () => api.reportProgress({ ...state, EventName: 'TimeUpdate' }));
+      return;
     case 'track':
-      void report('report progress', () => api.reportProgress({ ...state, EventName: 'TimeUpdate' }));
+      void report('report track', () => api.reportProgress({ ...state, EventName: 'TimeUpdate' }));
       return;
     case 'paused':
       void report('report pause', () => api.reportProgress({ ...state, EventName: 'Pause' }));
@@ -219,12 +256,14 @@ export function playback(event: PlaybackEvent): void | Promise<void> {
       void recover(event.session, now);
       return;
     case 'ended':
+      // The opening stays known until its `stopped`, which may come much later: only then is its number free.
+      if (now.ended) return;
+      now.ended = true;
+      return last();
     case 'stopped':
-      // An end is the last word about the opening: whichever of the two comes first.
       playing.delete(event.session);
-      return report('report stop', () => api.reportStop(state)).then(() => {
-        // Another stream of the same film took over: the viewer is still watching it.
-        if (!event.replacedBy) jf.touch();
-      });
+      if (now.ended) return;
+      // It never played: the stop is told, so that the server lets go of the stream, but not as where the viewer is.
+      return last(!now.began);
   }
 }

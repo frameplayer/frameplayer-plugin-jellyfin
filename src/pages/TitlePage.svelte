@@ -8,7 +8,7 @@
   import TitleSimilar from '../components/TitleSimilar.svelte';
   import type { Item } from '../jellyfin/types';
   import { tracksOf } from '../lib/film';
-  import { facts, picture, progress, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
+  import { facts, overview, picture, progress, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
   import { clock, toSeconds } from '../lib/util';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay, type Choice } from '../state/playing';
@@ -81,7 +81,7 @@
   title={item.Name ?? ''}
   subtitle={secondName(item)}
   facts={facts(item)}
-  text={item.Overview}
+  text={overview(item)}
   image={picture(api, item)}
   back={t('back')}
   onback={nav.back}

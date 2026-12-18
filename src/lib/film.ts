@@ -140,7 +140,8 @@ export function filmOf({ api, item, info, choice = {}, serverId, episodes, segme
   else {
     const at = stoppedAt(item);
     const when = lastPlayed(item);
-    if (at > 0) film.resume = when ? { position: at, updatedAt: when } : { position: at };
+    // "From the start" is said too when the server knows when: seen to its end elsewhere since the player's own record.
+    if (at > 0 || when) film.resume = when ? { position: at, updatedAt: when } : { position: at };
   }
 
   // Tracks are named only where the viewer chose, or the server's choice for them is not the file's own first:

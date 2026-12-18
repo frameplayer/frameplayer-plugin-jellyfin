@@ -7,7 +7,7 @@
   import TitlePeople from '../components/TitlePeople.svelte';
   import TitleSimilar from '../components/TitleSimilar.svelte';
   import type { Item } from '../jellyfin/types';
-  import { episodeCode, episodeRow, facts, picture, pickSeason, secondName, stoppedAt } from '../lib/items';
+  import { episodeCode, episodeRow, facts, overview, pickSeason, picture, secondName, stoppedAt } from '../lib/items';
   import { episodes as askEpisodes, series as askSeries, type SeriesPage as Series } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay } from '../state/playing';
@@ -129,7 +129,7 @@
     title={show.Name ?? ''}
     subtitle={secondName(show)}
     facts={facts(show)}
-    text={show.Overview}
+    text={overview(show)}
     image={picture(api, show)}
     back={t('back')}
     onback={nav.back}

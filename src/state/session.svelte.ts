@@ -211,7 +211,13 @@ class Session {
         const state = await server.quickConnectState(secret);
         if (mine !== this.#epoch || !state?.Authenticated) return;
         this.stopQuick();
-        await this.#finish(await server.quickConnectFinish(secret));
+        try {
+          await this.#finish(await server.quickConnectFinish(secret));
+        } catch (e) {
+          // The code is gone from the screen: say why nobody is signed in.
+          this.problem = t('error.signin');
+          throw e;
+        }
       } catch (e) {
         log.warn('quick connect:', String((e as Error)?.message ?? e));
       } finally {

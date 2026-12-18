@@ -75,7 +75,7 @@
   "favorites.series": "剧集",
   "favorites.episodes": "单集",
   "favorites.empty_title": "还没有收藏",
-  "favorites.empty": "在电影、剧集或单集的页面上点按星标，它就会出现在这里。",
+  "favorites.empty": "在电影、剧集或单集的页面上点按“加入收藏”，它就会出现在这里。",
   "library.sort": "排序",
   "library.by_name": "按名称",
   "library.by_added": "按添加日期",
@@ -122,8 +122,8 @@
   "title.director": "导演",
   "title.writer": "编剧",
   "series.seasons": "季",
-  "series.episodes": "剧集",
-  "series.empty": "这一季没有剧集",
+  "series.episodes": "单集",
+  "series.empty": "这一季没有单集",
   "collection.titles": "合集内容",
   "collection.empty": "这个合集是空的"
 }
