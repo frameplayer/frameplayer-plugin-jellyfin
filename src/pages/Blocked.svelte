@@ -1,6 +1,53 @@
 <script lang="ts">
-  // A placeholder: to be written.
-  let props = $props();
+  // The viewer is signed in, but took the server's address back in the player's settings: nothing of the server
+  // can be shown until they allow it again. A yes to the player's question starts the plugin again.
+  import { t } from '@frameplayer/plugin';
+  import type { PageProps } from '../state/nav.svelte';
+  import { jf } from '../state/session.svelte';
+
+  let { place }: { place: PageProps['place'] } = $props();
+
+  let asking = $state(false);
+  let leaving = $state(false);
+  let error = $state('');
+
+  const address = $derived(jf.account?.server ?? '');
+
+  $effect(() => place.title(t('manifest.name')));
+
+  async function allow() {
+    error = '';
+    asking = true;
+    try {
+      // A yes starts the plugin again, and nothing comes back.
+      if (!(await jf.allowAgain())) error = t('error.not_allowed');
+    } catch {
+      // The player refuses a name only the home network answers for.
+      error = t('error.digits');
+    } finally {
+      asking = false;
+    }
+  }
+
+  async function signOut() {
+    leaving = true;
+    try {
+      await jf.signOut();
+    } finally {
+      leaving = false;
+    }
+  }
 </script>
 
-<fp-text>Blocked</fp-text>
+<fp-message
+  kind="warn"
+  icon="warn"
+  title={t('blocked.title', { server: jf.account?.serverName || address })}
+  text={t('blocked.text', { address })}
+>
+  {#if error}<fp-text tone="error">{error}</fp-text>{/if}
+  <fp-row justify="center">
+    <fp-button kind="primary" busy={asking} disabled={leaving} onpress={allow}>{t('blocked.allow')}</fp-button>
+    <fp-button busy={leaving} disabled={asking} onpress={signOut}>{t('blocked.sign_out')}</fp-button>
+  </fp-row>
+</fp-message>

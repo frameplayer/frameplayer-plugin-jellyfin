@@ -74,7 +74,8 @@ class Session {
     if (typeof asked === 'string' && asked) {
       this.typed = asked;
       const reached = reachedAs(asked);
-      if (reached) void this.#find(reached).catch(() => {});
+      // Nobody waits for this one: why it failed is said on the sign-in page.
+      if (reached) void this.#find(reached).catch((e) => (this.problem = (e as Error).message));
       else await storage.remove('asked');
     }
     this.ready = true;
@@ -113,9 +114,6 @@ class Session {
       const same = this.account?.serverId === info.Id ? this.account : null;
       this.account = { server, serverId: info.Id, serverName: info.ServerName || '', version: info.Version, deviceId, userId: same?.userId, userName: same?.userName };
       await Promise.all([storage.set('account', this.account), storage.remove('asked')]);
-    } catch (e) {
-      this.problem = (e as Error).message;
-      throw e;
     } finally {
       this.finding = false;
     }
@@ -157,9 +155,9 @@ class Session {
     await Promise.all([storage.remove('account'), storage.remove('asked')]);
   }
 
-  /** The viewer took the address back, and gives it again: a yes starts the plugin again. */
-  async allowAgain(): Promise<void> {
-    if (this.account) await requestOrigin(this.account.server);
+  /** The viewer took the address back, and gives it again: a yes starts the plugin again and this never answers; `false` is their no. */
+  async allowAgain(): Promise<boolean> {
+    return this.account ? requestOrigin(this.account.server) : false;
   }
 
   async #finish(answer: { AccessToken?: string; User?: { Id: string; Name?: string } } | null): Promise<void> {

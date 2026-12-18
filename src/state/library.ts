@@ -90,14 +90,20 @@ export function item(id: string): Promise<Item> {
 export interface SeriesPage {
   series: Item;
   seasons: Item[];
-  /** The episode to watch next, when the server names one. */
+  /** The episode to watch next; the first one when the server names none; null for a series without episodes. */
   next: Item | null;
 }
 
 export function series(id: string): Promise<SeriesPage> {
   return jf.ask(async (api) => {
     const [series, seasons, next] = await Promise.all([api.item(id), api.seasons(id), api.nextUp(1, id).catch(() => null)]);
-    return { series, seasons: seasons?.Items ?? [], next: next?.Items?.[0] ?? null };
+    let first = next?.Items?.[0] ?? null;
+    // Seen to its end, the server names nothing: the page still has a way to play it, from its first episode.
+    if (!first) {
+      const all = (await api.episodes(id, undefined, '').catch(() => null))?.Items ?? [];
+      first = all.find((e) => e.ParentIndexNumber !== 0) ?? all[0] ?? null;
+    }
+    return { series, seasons: seasons?.Items ?? [], next: first };
   });
 }
 
