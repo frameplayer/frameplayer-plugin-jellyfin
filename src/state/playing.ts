@@ -1,0 +1,230 @@
+// Playing: the film the player is handed for an item, the film it asks for again from its history and its queue,
+// and what the server is told while one plays.
+
+import { log, player, t, toast, type Capabilities, type Film, type PlaybackEvent, type Refusal } from '@frameplayer/plugin';
+import { ServerError, Unauthorized, type Api } from '../jellyfin/api';
+import { deviceProfile, UNLIMITED } from '../jellyfin/profile';
+import type { Item, MediaSegment, PlayState } from '../jellyfin/types';
+import { filmOf, parseVariant, type Choice, type Made } from '../lib/film';
+import { toTicks } from '../lib/util';
+import { prefs } from './prefs.svelte';
+import { jf } from './session.svelte';
+
+export type { Choice } from '../lib/film';
+
+/** The server has no stream of it for this player. */
+class NoStream extends Error {}
+
+/** A film that plays, or is about to: what was made for it and what the viewer chose. */
+interface Playing {
+  made: Made;
+  choice: Choice;
+  /** It failed once and was put in again: a second failure is the viewer's to see. */
+  retried?: boolean;
+}
+
+/** Films handed to the player, by key, until it says which opening they are; then by its number. */
+const pending = new Map<string, Playing>();
+const playing = new Map<number, Playing>();
+/** Reports go one after another: a pause must not overtake the start it follows. */
+let reports: Promise<unknown> = Promise.resolve();
+/** How long one report may take: a server that hangs must not hold the next ones, nor the player's own call. */
+const REPORT_MS = 8000;
+
+/** What the player decodes, asked of it once. A player that cannot say gives none, which the server reads as "any". */
+let decoders: Partial<Capabilities> | null = null;
+async function capabilities(): Promise<Partial<Capabilities>> {
+  if (!decoders) {
+    try {
+      decoders = await player.capabilities();
+    } catch (e) {
+      log.warn('capabilities:', String((e as Error)?.message ?? e));
+      decoders = {};
+    }
+  }
+  return decoders;
+}
+
+/** Servers before 10.10 know nothing of openings and credits: asked once. */
+let noSegments = false;
+async function segmentsOf(api: Api, id: string): Promise<MediaSegment[] | undefined> {
+  if (noSegments) return undefined;
+  try {
+    return (await api.segments(id))?.Items ?? undefined;
+  } catch (e) {
+    if (e instanceof ServerError && (e.status === 404 || e.status === 405)) noSegments = true;
+    return undefined;
+  }
+}
+
+/** An episode's series in its order, for the player's queue: without the specials, unless it is one. */
+async function seriesOf(api: Api, item: Item): Promise<Item[] | undefined> {
+  if (item.Type !== 'Episode' || !item.SeriesId) return undefined;
+  const all = (await api.episodes(item.SeriesId, undefined, '').catch(() => null))?.Items;
+  return all?.filter((e) => e.ParentIndexNumber !== 0 || item.ParentIndexNumber === 0);
+}
+
+interface How {
+  /** Nothing will play: the player reads the film's ends, so the file itself is given. */
+  prepare?: boolean;
+  /** The file as it is did not play: ask the server to convert it. */
+  convert?: boolean;
+  /** The queue stays as it is: no need to ask for the season. */
+  alone?: boolean;
+}
+
+/** Asks the server for the item and how it would send it, and makes the film. */
+function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
+  return jf.ask(async (api) => {
+    const [item, decodes] = await Promise.all([api.item(id), capabilities()]);
+    const most = prefs.quality || UNLIMITED;
+    const [info, episodes, segments] = await Promise.all([
+      api.playbackInfo(id, deviceProfile(decodes, most), {
+        MaxStreamingBitrate: most,
+        StartTimeTicks: 0,
+        MediaSourceId: choice.sourceId,
+        AudioStreamIndex: choice.audio,
+        SubtitleStreamIndex: choice.subtitle === 'off' ? -1 : choice.subtitle,
+        ...(how.convert && { EnableDirectPlay: false, EnableDirectStream: false }),
+      }),
+      how.alone ? undefined : seriesOf(api, item),
+      segmentsOf(api, id),
+    ]);
+    const made = filmOf({ api, item, info, choice, serverId: jf.account!.serverId, episodes, segments, asFile: how.prepare });
+    if (!made) throw new NoStream();
+    return made;
+  });
+}
+
+/** The opening the player numbered `session` is the film handed to it under `key`. */
+function claim(session: number, key: string): Playing | undefined {
+  const known = playing.get(session);
+  if (known) return known;
+  const now = pending.get(key);
+  if (!now) return undefined;
+  pending.delete(key);
+  playing.set(session, now);
+  return now;
+}
+
+/**
+ * Plays an item, from a press of the viewer's. Throws why it could not, in the viewer's words: show it
+ * (`toast(e.message)`). With no `choice` it goes on from where the server says it was left.
+ */
+export async function play(id: string, choice: Choice = {}): Promise<void> {
+  let made: Made;
+  try {
+    made = await build(id, choice);
+  } catch (e) {
+    log.warn('play:', String((e as Error)?.message ?? e));
+    throw new Error(e instanceof NoStream ? t('error.no_stream') : e instanceof Unauthorized ? t('error.expired') : t('error.unreachable'));
+  }
+  pending.set(made.film.key, { made, choice });
+  log.info(`playing ${made.method}`);
+  try {
+    const { session } = await player.open(made.film);
+    claim(session, made.film.key);
+  } catch (e) {
+    pending.delete(made.film.key);
+    log.warn('open:', String((e as Error)?.message ?? e));
+    throw new Error(t('error.player'));
+  }
+}
+
+/** `play`, for a handler: what went wrong is said in a notice instead of thrown. Answers whether it plays. */
+export async function playOrSay(id: string, choice: Choice = {}): Promise<boolean> {
+  try {
+    await play(id, choice);
+    return true;
+  } catch (e) {
+    void toast((e as Error).message).catch(() => {});
+    return false;
+  }
+}
+
+/** A film of this server chosen in the player's history or its queue: where it plays from now, or why it does not. */
+export async function reopen(request: Parameters<NonNullable<import('@frameplayer/plugin').Plugin['open']>>[0]): Promise<Film | Refusal | void> {
+  const { key, source, prepare, variant } = request;
+  const refuse = (refusal: Refusal): Refusal | void => (prepare ? undefined : refusal);
+  // Of a server they have since left.
+  if (!jf.account || source !== jf.account.serverId) return refuse({ refused: 'unavailable', action: { section: 'library' } });
+  if (!jf.allowed) return refuse({ refused: 'no-access', action: { section: 'library' } });
+  if (!jf.signedIn) return refuse({ refused: 'sign-in', action: { section: 'library' } });
+  const choice: Choice = variant ? parseVariant(variant) : {};
+  try {
+    const made = await build(key, choice, { prepare, alone: !!variant });
+    if (!prepare) pending.set(key, { made, choice });
+    return made.film;
+  } catch (e) {
+    log.warn('open:', String((e as Error)?.message ?? e));
+    if (e instanceof Unauthorized) return refuse({ refused: 'sign-in', action: { section: 'library' } });
+    if (e instanceof NoStream) return refuse({ refused: variant ? 'no-variant' : 'unavailable' });
+    if (e instanceof ServerError && e.status === 403) return refuse({ refused: 'no-access' });
+    if (e instanceof ServerError && e.status === 404) return refuse({ refused: variant ? 'no-variant' : 'unavailable' });
+    return refuse({ refused: 'network', action: 'retry' });
+  }
+}
+
+function report(name: string, send: () => Promise<unknown>): Promise<unknown> {
+  const within = () => Promise.race([send(), new Promise((done) => setTimeout(done, REPORT_MS))]);
+  reports = reports.then(within).catch((e) => log.warn(`${name}:`, String((e as Error)?.message ?? e)));
+  return reports;
+}
+
+/** The stream did not begin: once, the server is asked for another one, converted when the file as it is was tried. */
+async function recover(session: number, now: Playing): Promise<void> {
+  if (now.retried) return;
+  now.retried = true;
+  try {
+    const made = await build(now.made.film.key, now.choice, { convert: now.made.method !== 'Transcode', alone: true });
+    pending.set(made.film.key, { made, choice: now.choice, retried: true });
+    const { session: next } = await player.replace(session, made.film);
+    claim(next, made.film.key);
+    log.info(`put in again as ${made.method}`);
+  } catch (e) {
+    log.warn('replace:', String((e as Error)?.message ?? e));
+  }
+}
+
+/** What a film of this plugin is doing, told to the server in the order it happened. */
+export function playback(event: PlaybackEvent): void | Promise<void> {
+  const api = jf.api;
+  if (!api || !jf.signedIn || event.source !== jf.account?.serverId) return;
+  const now = claim(event.session, event.key);
+  if (!now) return;
+  const made = now.made;
+
+  if (event.type === 'track' && event.track) {
+    const { kind, place } = event.track;
+    if (kind === 'audio' && place) made.state.AudioStreamIndex = made.tracks.audio[place - 1] ?? made.state.AudioStreamIndex;
+    if (kind === 'subtitle') made.state.SubtitleStreamIndex = place ? (made.tracks.subtitle[place - 1] ?? made.state.SubtitleStreamIndex) : -1;
+  }
+  const state: PlayState = { ...made.state, PositionTicks: toTicks(event.position), IsPaused: event.paused === true };
+
+  switch (event.type) {
+    case 'started':
+      void report('report start', () => api.reportStart(state));
+      return;
+    case 'progress':
+    case 'track':
+      void report('report progress', () => api.reportProgress({ ...state, EventName: 'TimeUpdate' }));
+      return;
+    case 'paused':
+      void report('report pause', () => api.reportProgress({ ...state, EventName: 'Pause' }));
+      return;
+    case 'resumed':
+      void report('report resume', () => api.reportProgress({ ...state, EventName: 'Unpause' }));
+      return;
+    case 'failed':
+      void recover(event.session, now);
+      return;
+    case 'ended':
+    case 'stopped':
+      // An end is the last word about the opening: whichever of the two comes first.
+      playing.delete(event.session);
+      return report('report stop', () => api.reportStop(state)).then(() => {
+        // Another stream of the same film took over: the viewer is still watching it.
+        if (!event.replacedBy) jf.touch();
+      });
+  }
+}
