@@ -9,13 +9,9 @@ between. Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Je
 
 ## Installing
 
-- **From the catalog:** open [the plugin's page](https://frameplayer.app/plugins/frameplayer.jellyfin) and press
-  **Install in Frame Player**. The same thing as an address, to paste into a browser's address bar (GitHub does not
-  make such links clickable):
-
-  ```
-  frameplayer2://plugin/install?catalog=frameplayer.jellyfin
-  ```
+- **From the catalog:** open [the plugin's install page](https://frameplayer.app/plugins/frameplayer.jellyfin/install):
+  it opens Frame Player 2 with the question whether to install, and offers the player itself to those who do not have
+  it yet. [The plugin's page](https://frameplayer.app/plugins/frameplayer.jellyfin) in the catalog says what it is.
 
 - **From a file:** take `frameplayer.jellyfin-<version>.fpplugin` from [the latest release](../../releases/latest) and
   open it (or drop it on the player, or Settings → Plugins → Install a plugin).
