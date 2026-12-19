@@ -46,8 +46,8 @@ describe('the first page', () => {
       const page = await run.mount();
       await run.until(() => page.find('shelf'));
       const latest = (name: string) => s['home.latest'].replace('{name}', name);
-      // The libraries first, as the server's web client has them.
-      const shelves = [s['tab.libraries'], s['home.continue'], s['home.next_up'], latest('Movies'), latest('Shows'), latest('Clips')];
+      // What is under way first, then the way into the libraries, then what is new in each.
+      const shelves = [s['home.continue'], s['home.next_up'], s['tab.libraries'], latest('Movies'), latest('Shows'), latest('Clips')];
       expect(page.all('shelf').map((shelf) => shelf.props.title)).toEqual(shelves);
       expect(page.title).toBe(SERVER_NAME);
       expect(page.find('tabs').props.value).toBe('home');
@@ -55,6 +55,12 @@ describe('the first page', () => {
       const [under_way] = cardsIn(page.find('shelf', s['home.continue']));
       expect(under_way.props).toMatchObject({ id: ID.friday, title: 'His Girl Friday', subtitle: '1940' });
       expect(under_way.props.progress).toBeCloseTo(600 / 5520, 5);
+      // The pictures of the page the card opens, for the player to fetch ahead: the poster and the large backdrop,
+      // neither of them the card's own picture.
+      expect(under_way.props.prefetch).toHaveLength(2);
+      expect(under_way.props.prefetch[0]).toContain(`/Items/${ID.friday}/Images/Primary`);
+      expect(under_way.props.prefetch[1]).toContain(`/Items/${ID.friday}/Images/Backdrop`);
+      expect(under_way.props.prefetch).not.toContain(under_way.props.image);
       const [next] = cardsIn(page.find('shelf', s['home.next_up']));
       expect(next.props).toMatchObject({ id: ID.s1e2, title: 'The Beverly Hillbillies', subtitle: 'S1 E2 · Getting Settled' });
       // The newest first, without what was watched.
@@ -582,10 +588,11 @@ describe('the search, the favourites, a person', () => {
       await run.until(() => page.find('detail', 'Buster Keaton') && page.find('card'));
       expect(page.title).toBe(s['section.library']);
       // Who they are, as the server's web client shows: born, where, died, and a few words, with their portrait.
-      const day = (iso: string) => new Date(iso).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' });
+      const day = (iso: string) => new Date(iso).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
       const who = PEOPLE[ID.keaton];
       const person = page.find('detail', 'Buster Keaton');
       expect(person.props.text).toBe(who.Overview);
+      expect(day(who.PremiereDate)).toBe('October 4, 1895');
       expect(person.props.facts).toEqual([s['person.born'].replace('{date}', day(who.PremiereDate)), 'Piqua, Kansas, USA', s['person.died'].replace('{date}', day(who.EndDate!))]);
       expect(person.props.image).toContain('portrait-keaton');
       // What they are in, under the heading of its kind, as the server's web client lists it.

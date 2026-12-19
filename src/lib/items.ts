@@ -15,8 +15,8 @@ export interface Mark {
   tone?: Tone;
   /** An icon of the player before the text. */
   icon?: 'star';
-  /** The plugin's own line drawing in the place of `icon`: path data in a 24 by 24 box. */
-  glyph?: string;
+  /** The plugin's own drawing in the place of `icon`, in a 24 by 24 box: filled shapes in colours of their own. */
+  glyph?: readonly { d: string; fill?: string }[];
   /** What the icon stands for, under the pointer and for a screen reader. */
   label?: string;
 }
@@ -33,6 +33,8 @@ export interface CardProps {
   progress?: number;
   watched?: boolean;
   badge?: string;
+  /** Pictures of the page the card opens, for the player to fetch while the card is in sight. */
+  prefetch?: string[];
   corner?: string;
   cornertone?: Tone;
   marks?: Mark[];
@@ -141,10 +143,21 @@ export function playTitle(item: Item): string {
 }
 
 /**
- * The critics' score is Rotten Tomatoes' (the server's `CriticRating`, from its metadata), drawn as theirs is: a
- * tomato, its round body and the leaves of its stalk, in the line's own colour.
+ * The critics' score is Rotten Tomatoes' (the server's `CriticRating`, from its metadata), and is told apart the way
+ * theirs is, by a drawing of our own: a red tomato for a film most critics liked (60% and up), a green splash for
+ * one they did not. Not their marks, which are theirs alone.
  */
-const CRITICS = 'M5 14.1c0-3.7 2.9-6.6 7-6.6s7 2.9 7 6.6-3 6.4-7 6.4-7-2.7-7-6.4zM12 7.5V4M12 7.5 9 5.6M12 7.5l3-1.9M12 7.5 8.3 9M12 7.5l3.7 1.5';
+const FRESH = [
+  { d: 'M3.6 14.2a8.4 7.3 0 1 0 16.8 0a8.4 7.3 0 1 0-16.8 0z', fill: '#e5392d' },
+  { d: 'M12 3.6l1.2 2.5 3.6-1-2.1 2.6 3 1.7-3.9.4L12 12.1l-1.8-2.3-3.9-.4 3-1.7-2.1-2.6 3.6 1z', fill: '#3f9d3c' },
+];
+// A splash: a round body, the lobes around it and the drops that flew off, one shape of many circles.
+const ROTTEN = [
+  {
+    d: 'M5.7 12.6a6.3 6.3 0 1 0 12.6 0a6.3 6.3 0 1 0 -12.6 0zM3.7 8.6a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0zM14.7 8.2a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0 -5.8 0zM16.2 15.6a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0zM10 19.2a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0zM3.1 16.2a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0 -5.6 0zM10.1 5.2a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0zM20.1 11.6a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0zM1.5 12.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0zM7 21a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z',
+    fill: '#62a52b',
+  },
+];
 
 /** A rating's colour, the way rating sites colour theirs. */
 export const ratingTone = (rating: number): Tone => (rating >= 7 ? 'ok' : rating >= 5 ? 'warn' : 'error');
@@ -175,12 +188,16 @@ function betterPicture(item: Item): string | undefined {
 /** What an `fp-card` is given for an item. */
 export function cardOf(api: Api, item: Item, shape: CardShape = 'poster'): CardProps {
   const unwatched = item.UserData?.UnplayedItemCount ?? 0;
+  const image = shape === 'continued' ? thumb(api, item) : picture(api, item, shape === 'wide');
+  // What the page it opens draws and the card does not: its poster, its backdrop.
+  const ahead = [picture(api, item), backdrop(api, item)].filter((address): address is string => !!address && address !== image);
   const rating = item.CommunityRating;
   const rated = typeof rating === 'number' && rating > 0 && item.Type !== 'Episode';
   return {
     id: item.Id,
     ...names(item),
-    image: shape === 'continued' ? thumb(api, item) : picture(api, item, shape === 'wide'),
+    image,
+    prefetch: ahead.length ? ahead : undefined,
     progress: progress(item),
     watched: item.UserData?.Played === true || undefined,
     // A series' or a collection's unwatched ones, counted; a film's picture when it is better than Full HD, over
@@ -209,8 +226,10 @@ export function episodeRow(api: Api, episode: Item): CardProps & { text?: string
  * one fact, the running time, the age rating, the ratings, what the picture is.
  */
 export function facts(item: Item): Fact[] {
-  // A player before 2.0.0-beta.104 leaves a mark out of the line: there the ratings are said as texts.
+  // A player before 2.0.0-beta.104 leaves a mark out of the line: there the ratings are said as texts. One before
+  // 2.0.0-beta.110 draws no shapes in colour: there the critics' score is a word, coloured by what it means.
   const marks = playerSince(app.version, 104);
+  const drawn = playerSince(app.version, 110);
   const out: Fact[] = [];
   const when = years(item);
   if (when) out.push(when);
@@ -229,8 +248,10 @@ export function facts(item: Item): Fact[] {
   }
   if (typeof item.CriticRating === 'number') {
     const n = Math.round(item.CriticRating);
-    // Its source drawn, and named under the pointer, as the star's is: in the line's own colour, a score among the others.
-    out.push(marks ? { text: `${n}%`, glyph: CRITICS, label: t('fact.critics_name') } : t('fact.critics', { n }));
+    const fresh = n >= 60;
+    // Its source drawn in colour, and named under the pointer, as the star's is; the number stays a score among the others.
+    if (drawn) out.push({ text: `${n}%`, glyph: fresh ? FRESH : ROTTEN, label: t('fact.critics_name') });
+    else out.push(marks ? { text: t('fact.critics', { n }), tone: fresh ? 'ok' : 'error' } : t('fact.critics', { n }));
   }
   return out.slice(0, 12).map((fact) => (typeof fact === 'string' ? cut(fact, 80)! : { ...fact, text: cut(fact.text, 80)! }));
 }

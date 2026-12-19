@@ -194,6 +194,18 @@ describe('a film', () => {
     });
   });
 
+  test('a film the critics did not like has its score under a green splash', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      const page = await titlePage(run, 'The Gold Rush');
+      const facts = page.find('detail', 'The Gold Rush').props.facts;
+      const critics = facts.find((f: unknown) => typeof f === 'object' && (f as { label?: string }).label === run.strings['fact.critics_name']);
+      expect(critics).toMatchObject({ text: '45%' });
+      expect(critics.glyph.map((shape: { fill: string }) => shape.fill)).toEqual(['#62a52b']);
+      expect(critics.tone).toBeUndefined();
+    });
+  });
+
   test('a film under way resumes from where it was left, or plays from the beginning', async () => {
     const fake = fakeJellyfin();
     await watch(viewer(fake), async (run) => {
@@ -201,29 +213,34 @@ describe('a film', () => {
       const page = await titlePage(run, 'His Girl Friday');
       // The critics' score in words, the tagline in quotation marks as the description's first paragraph.
       const detail = page.find('detail', 'His Girl Friday');
-      // Rotten Tomatoes' score: its own drawing, its name under the pointer, the line's colour.
+      // Rotten Tomatoes' score: a drawing in colours of its own (a red tomato for a film the critics liked), its name
+      // under the pointer, and the number in the line's colour.
       const critics = detail.props.facts.find((f: unknown) => typeof f === 'object' && (f as { label?: string }).label === s['fact.critics_name']);
       expect(critics).toMatchObject({ text: '99%' });
-      expect(critics.glyph).toStartWith('M');
+      expect(critics.glyph.map((shape: { fill: string }) => shape.fill)).toEqual(['#e5392d', '#3f9d3c']);
+      for (const shape of critics.glyph) expect(shape.d).toStartWith('M');
       expect(critics.tone).toBeUndefined();
       expect(detail.props.text).toStartWith('“She learned about men from him!”\n\n');
       // No bar of its own: how far it was left is a line along the button that goes on.
       expect(page.query('progress')).toBeNull();
       expect(page.find('button', (b) => b.props.kind === 'primary').props.progress).toBeCloseTo(600 / 5520, 5);
       const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
-      // What is left is the Resume button's to say, not a line of its own nor a fact.
+      // What is left is the Resume button's to say, under the pointer: not a line of its own nor a fact.
       expect(detail.props.facts.some((f: unknown) => JSON.stringify(f).includes(left))).toBe(false);
       expect(page.query('text', (x) => x.text.includes(left))).toBeNull();
+      expect(page.find('button', (b) => b.props.progress !== undefined).props.tip).toBe(s['play.left'].replace('{time}', left));
       const resume = s['play.resume'].replace('{time}', '10:00');
 
       const resumed = await press(run, page, resume);
       expect(resumed.resume).toEqual({ position: 600, updatedAt: Date.parse(fake.mark(ID.friday).LastPlayedDate!) });
       expect(resumed.startAt).toBeUndefined();
 
-      // Starting over is an icon of its own drawing, named for a screen reader: not the player's loop (`repeat`).
+      // Starting over is the player's icon alone, round and filled beside the button that goes on, named for a
+      // screen reader: not the player's loop (`repeat`).
       const over = page.find('button', (b) => b.props.label === s['play.restart']);
       expect(over.text).toBe('');
-      expect(over.props.glyph).toStartWith('M');
+      expect(over.props).toMatchObject({ icon: 'start', size: 'l', kind: 'primary' });
+      expect(over.props.glyph).toBeUndefined();
       const restarted = await press(run, page, s['play.restart']);
       expect(restarted.startAt).toBe(0);
       expect(restarted.resume).toBeUndefined();

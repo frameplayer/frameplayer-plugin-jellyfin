@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The first tab: the libraries, what is under way, what is next, and the newest of each library.
+  // The first tab: what is under way, what is next, the libraries, and the newest of each library.
   import { app, t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
   import { Kept } from '../components/BrowseKept.svelte';
@@ -70,8 +70,22 @@
   {/if}
 {:else}
   <fp-stack gap="l">
-    <!-- The way into each library at the top, as the server's own web client has it: a film one is looking for is a
-         press away, without the "Libraries" tab. -->
+    <!-- What is under way first: going on with it is what the page is opened for most often. -->
+    {#if data?.resume.length}
+      <fp-shelf title={t('home.continue')} shape="wide">
+        {#each data.resume as item (item.Id)}
+          {@render going(item)}
+        {/each}
+      </fp-shelf>
+    {/if}
+    {#if data?.nextUp.length}
+      <fp-shelf title={t('home.next_up')} shape="wide">
+        {#each data.nextUp as item (item.Id)}
+          {@render going(item)}
+        {/each}
+      </fp-shelf>
+    {/if}
+    <!-- Then the way into each library: a film one is looking for is a press away, with no tab of its own. -->
     {#if shelfOfLibraries.length}
       <fp-shelf title={t('tab.libraries')} shape="wide">
         {#each shelfOfLibraries as library (library.Id)}
@@ -95,20 +109,6 @@
     {:else}
       {#if empty}
         <fp-message icon="film" title={t('home.empty_title')} text={t('home.empty')} />
-      {/if}
-      {#if data.resume.length}
-        <fp-shelf title={t('home.continue')} shape="wide">
-          {#each data.resume as item (item.Id)}
-            {@render going(item)}
-          {/each}
-        </fp-shelf>
-      {/if}
-      {#if data.nextUp.length}
-        <fp-shelf title={t('home.next_up')} shape="wide">
-          {#each data.nextUp as item (item.Id)}
-            {@render going(item)}
-          {/each}
-        </fp-shelf>
       {/if}
       {#each data.latest as row (row.library.Id)}
         {@const library = row.library}

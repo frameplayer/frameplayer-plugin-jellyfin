@@ -1,11 +1,13 @@
 {
   "id": "frameplayer.jellyfin",
   "name": "Jellyfin Client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Frame Player",
   "description": "Browse and play your own Jellyfin server, with what you watch kept in step. Not affiliated with the Jellyfin project.",
   "api": 1,
-  "glyph": "M12 2.4c-2.56 0-10.78 14.92-9.53 17.43s17.82 2.49 19.06 0S14.56 2.4 12 2.4zM12 8.7c-1.1 0-4.65 6.44-4.11 7.52s7.69 1.07 8.22 0S13.11 8.7 12 8.7z",
+  "glyph": "M3.5 10 12 2.8l8.5 7.2v8.2a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5zM10.3 9.8v5.6l4.8-2.8z",
+  "icon": "icon.png",
+  "accent": "#aa5cc3",
   "userHosts": true,
   "permissions": [
     { "name": "net", "reason": "why.net" },

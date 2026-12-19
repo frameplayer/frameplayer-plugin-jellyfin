@@ -46,12 +46,12 @@
   });
 
   /**
-   * A date the server keeps, in the viewer's language and on their clock, as the server's web client reads it: the
-   * server writes a birthday as the midnight of the day where it stands, which in UTC can be the evening before.
+   * A date the server keeps, in the viewer's language. A birthday is a day, not a moment: the server writes it as
+   * that day's midnight in UTC, and it is read in UTC, or a viewer west of Greenwich would see the day before.
    */
   const day = (iso: string | undefined) => {
     const at = iso ? new Date(iso) : null;
-    return at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString(app.locale, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+    return at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString(app.locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
   };
   /** Born, where, died: what the server knows, in that order. */
   const life = $derived.by(() => {

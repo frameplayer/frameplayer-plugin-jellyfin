@@ -221,7 +221,8 @@ function library(extraFilms: number): Entry[] {
   });
   film(ID.goldRush, 'The Gold Rush', 1925, 5700, {
     Genres: ['Adventure', 'Comedy'],
-    CommunityRating: 7.9,
+    // Not what the critics said of it: a score under 60 for the tests to draw.
+    CommunityRating: 7.9, CriticRating: 45,
     people: [{ Id: ID.chaplin, Name: 'Charlie Chaplin', Role: 'The Lone Prospector', Type: 'Actor', PrimaryImageTag: 'portrait-chaplin' }],
   });
   for (let i = 1; i <= extraFilms; i++) {

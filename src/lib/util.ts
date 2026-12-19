@@ -42,6 +42,23 @@ export function serverAddress(typed: unknown): string | null {
   return (url.origin + url.pathname.replace(/\/web(\/.*)?$/i, '')).replace(/\/+$/, '');
 }
 
+/**
+ * Whether an address names its server by a name only the home network answers for: a bare name (`nas`) or one of
+ * `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`. The player lets no plugin reach such a name (its
+ * `docs/player.md`, "A server at home"), and its refusal carries no reason to read but its words, which are not
+ * ours to parse: the address's own shape says which refusal it was.
+ */
+export function isHomeName(address: string): boolean {
+  let host: string;
+  try {
+    host = new URL(address).hostname.replace(/\.$/, '').toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!host || host === 'localhost' || host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
+  return !host.includes('.') || /\.(local|lan|home|internal|home\.arpa)$/.test(host);
+}
+
 /** The origin of an address, '' for what is none. `app.origins` always name their port; this compares them. */
 export function originOf(address: string | undefined | null): string {
   try {
