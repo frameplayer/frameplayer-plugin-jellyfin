@@ -15,6 +15,8 @@ export interface Mark {
   tone?: Tone;
   /** An icon of the player before the text. */
   icon?: 'star';
+  /** The plugin's own line drawing in the place of `icon`: path data in a 24 by 24 box. */
+  glyph?: string;
   /** What the icon stands for, under the pointer and for a screen reader. */
   label?: string;
 }
@@ -138,6 +140,12 @@ export function playTitle(item: Item): string {
   return item.ProductionYear ? `${item.Name} (${item.ProductionYear})` : item.Name || '';
 }
 
+/**
+ * The critics' score is Rotten Tomatoes' (the server's `CriticRating`, from its metadata), drawn as theirs is: a
+ * tomato, its round body and the leaves of its stalk, in the line's own colour.
+ */
+const CRITICS = 'M5 14.1c0-3.7 2.9-6.6 7-6.6s7 2.9 7 6.6-3 6.4-7 6.4-7-2.7-7-6.4zM12 7.5V4M12 7.5 9 5.6M12 7.5l3-1.9M12 7.5 8.3 9M12 7.5l3.7 1.5';
+
 /** A rating's colour, the way rating sites colour theirs. */
 export const ratingTone = (rating: number): Tone => (rating >= 7 ? 'ok' : rating >= 5 ? 'warn' : 'error');
 
@@ -210,9 +218,9 @@ export function facts(item: Item): Fact[] {
   if (genres.length) out.push(genres.join(t('list.separator')));
   const length = runtime(item.RunTimeTicks);
   if (length) out.push(length);
-  // How much is left, beside how long it is: the row of buttons under the description keeps to one line.
-  const left = remaining(item);
-  if (length && left) out.push(marks ? { text: t('play.left', { time: left }), tone: 'muted' } : t('play.left', { time: left }));
+  // What the file is, beside how long it is: the facts of the film first, then whom it is for and how it is rated.
+  const picture = quality(item.MediaSources?.[0]?.MediaStreams);
+  if (picture.length) out.push(picture.join(' '));
   if (item.OfficialRating) out.push(item.OfficialRating);
   if (typeof item.CommunityRating === 'number' && item.CommunityRating > 0) {
     const rating = item.CommunityRating.toFixed(1);
@@ -220,12 +228,10 @@ export function facts(item: Item): Fact[] {
     out.push(marks ? { text: rating, icon: 'star', label: t('fact.rating') } : `★ ${rating}`);
   }
   if (typeof item.CriticRating === 'number') {
-    const text = t('fact.critics', { n: Math.round(item.CriticRating) });
-    // Fresh or not, the way the critics' site colours it.
-    out.push(marks ? { text, tone: item.CriticRating >= 60 ? 'ok' : 'error' } : text);
+    const n = Math.round(item.CriticRating);
+    // Its source drawn, and named under the pointer, as the star's is: in the line's own colour, a score among the others.
+    out.push(marks ? { text: `${n}%`, glyph: CRITICS, label: t('fact.critics_name') } : t('fact.critics', { n }));
   }
-  const picture = quality(item.MediaSources?.[0]?.MediaStreams);
-  if (picture.length) out.push(picture.join(' '));
   return out.slice(0, 12).map((fact) => (typeof fact === 'string' ? cut(fact, 80)! : { ...fact, text: cut(fact.text, 80)! }));
 }
 

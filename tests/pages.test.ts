@@ -29,11 +29,11 @@ const titles = (node: Node) => cardsIn(node).map((c) => c.props.title);
 /** The requests for a list of items: a library's page, a search, the favourites. */
 const lists = (fake: Fake) => fake.sent('GET', '/Items');
 
-/** A library's page, from its card on the "Libraries" tab: answers once its first cards are drawn. */
+/** A library's page, from its card on the home page's first shelf: answers once its first cards are drawn. */
 async function library(run: Run, name: string, cards = 1): Promise<Surface> {
   const page = await run.mount();
-  if (page.find('tabs').props.value !== 'libraries') await page.choose('tabs', 'libraries');
-  await page.press(await run.until(() => page.find('card', name)));
+  if (page.find('tabs').props.value !== 'home') await page.choose('tabs', 'home');
+  await page.press(await run.until(() => cardsIn(page.find('shelf', run.strings['tab.libraries'])).find((c) => c.props.title === name)));
   await run.until(() => cardsIn(page.find('grid', name)).length >= cards);
   return page;
 }
@@ -117,27 +117,27 @@ describe('the first page', () => {
     await watch(viewer(fake), async (run) => {
       const s = run.strings;
       const page = await run.mount();
+      // The libraries are the home page's first shelf: no tab of their own. Music is another player's.
       expect(page.find('tabs').props.choices).toEqual([
         { value: 'home', label: s['tab.home'] },
-        { value: 'libraries', label: s['tab.libraries'] },
         { value: 'favorites', label: s['tab.favorites'] },
       ]);
+      expect(titles(await run.until(() => page.find('shelf', s['tab.libraries'])))).toEqual(['Movies', 'Shows', 'Collections', 'Clips']);
       await page.choose('tabs', 'favorites');
       await run.until(() => page.find('message', s['favorites.empty_title']));
       await run.until(() => run.storage.prefs?.tab === 'favorites');
-
-      await page.choose('tabs', 'libraries');
-      const grid = await run.until(() => page.find('grid', s['tab.libraries']));
-      // Music is another player's.
-      expect(titles(grid)).toEqual(['Movies', 'Shows', 'Collections', 'Clips']);
-      await run.until(() => run.storage.prefs?.tab === 'libraries');
       kept = run.storage.prefs as Record<string, unknown>;
     });
     await watch(viewer(fake, kept), async (run) => {
       const page = await run.mount();
-      expect(page.find('tabs').props.value).toBe('libraries');
-      await run.until(() => page.find('grid', run.strings['tab.libraries']));
+      expect(page.find('tabs').props.value).toBe('favorites');
+      await run.until(() => page.find('message', run.strings['favorites.empty_title']));
       expect(page.query('shelf')).toBeNull();
+    });
+    // A tab of before, the libraries', opens on the home page.
+    await watch(viewer(fake, { tab: 'libraries' }), async (run) => {
+      const page = await run.mount();
+      expect(page.find('tabs').props.value).toBe('home');
     });
   });
 
@@ -182,10 +182,7 @@ describe('the first page', () => {
       expect(fake.sent('GET', `/Users/${USER.id}/Items/Resume`).length).toBe(1);
 
       // The newer one is never tried.
-      await page.choose('tabs', 'libraries');
-      await run.until(() => page.find('grid', s['tab.libraries']));
       expect(fake.sent('GET', '/UserViews').length).toBe(0);
-      expect(fake.sent('GET', `/Users/${USER.id}/Views`).length).toBe(2);
     });
   });
 
@@ -391,12 +388,13 @@ describe('a library', () => {
       await run.settle();
       expect(lists(fake).length).toBe(asked);
 
-      // And from the library to the tab it was opened from.
+      // And from the library to the home page it was opened from: drawn at once from what was kept, then asked
+      // again once, quietly, for what changed on the server meanwhile.
       const libraries = fake.sent('GET', '/UserViews').length;
       await page.fire('detail', 'back');
-      expect(titles(page.find('grid', run.strings['tab.libraries']))).toContain('Movies');
+      expect(titles(page.find('shelf', run.strings['tab.libraries']))).toContain('Movies');
       await run.settle();
-      expect(fake.sent('GET', '/UserViews').length).toBe(libraries);
+      expect(fake.sent('GET', '/UserViews').length).toBe(libraries + 1);
     });
   });
 
@@ -484,7 +482,7 @@ describe('the search, the favourites, a person', () => {
 
       await page.press(people[0]);
       await run.until(() => page.find('detail', 'Charlie Chaplin') && page.find('card'));
-      expect(titles(page.find('grid', 'Charlie Chaplin'))).toEqual(['The Gold Rush']);
+      expect(titles(page.find('grid', s['person.movies']))).toEqual(['The Gold Rush']);
       expect(lists(fake).at(-1)!.query).toMatchObject({ personIds: ID.chaplin, includeItemTypes: 'Movie,Series' });
 
       // Back at what was found, without searching again.
@@ -563,7 +561,9 @@ describe('the search, the favourites, a person', () => {
       expect(person.props.text).toBe(who.Overview);
       expect(person.props.facts).toEqual([s['person.born'].replace('{date}', day(who.PremiereDate)), 'Piqua, Kansas, USA', s['person.died'].replace('{date}', day(who.EndDate!))]);
       expect(person.props.image).toContain('portrait-keaton');
-      expect(titles(page.find('grid', 'Buster Keaton'))).toEqual(['The General']);
+      // What they are in, under the heading of its kind, as the server's web client lists it.
+      expect(page.find('heading', s['person.movies'])).toBeTruthy();
+      expect(titles(page.find('grid', s['person.movies']))).toEqual(['The General']);
       expect(lists(fake).at(-1)!.query).toMatchObject({ personIds: ID.keaton, limit: '100' });
       await page.fire('detail', 'back');
       await run.until(() => page.find('detail', 'The General'));

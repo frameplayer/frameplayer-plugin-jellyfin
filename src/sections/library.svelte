@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The section: the server's first page under three tabs, and the pages gone to from it. The same component is
+  // The section: the server's first page under two tabs, and the pages gone to from it. The same component is
   // the search (`"search": true`): the player has the field, and gives the words as `query`.
   import { t, view, type ViewProps } from '@frameplayer/plugin';
   import Blocked from '../pages/Blocked.svelte';
@@ -7,7 +7,6 @@
   import Found from '../pages/Found.svelte';
   import Home from '../pages/Home.svelte';
   import ItemPage from '../pages/ItemPage.svelte';
-  import Libraries from '../pages/Libraries.svelte';
   import LibraryPage from '../pages/LibraryPage.svelte';
   import PersonPage from '../pages/PersonPage.svelte';
   import SignIn from '../pages/SignIn.svelte';
@@ -21,7 +20,8 @@
   const nav = new Nav();
   const top = $derived(nav.top);
 
-  const TABS = ['home', 'libraries', 'favorites'] as const;
+  // The libraries are the home page's first shelf, as the server's web client has them: no tab of their own.
+  const TABS = ['home', 'favorites'] as const;
   const tab = $derived((TABS as readonly string[]).includes(prefs.tab) ? prefs.tab : 'home');
   /** A tab's own keep, as a page's. */
   const keep = (name: string): Memo => (nav.root[name] ??= {});
@@ -62,14 +62,11 @@
     value={tab}
     choices={[
       { value: 'home', label: t('tab.home') },
-      { value: 'libraries', label: t('tab.libraries') },
       { value: 'favorites', label: t('tab.favorites') },
     ]}
     onchange={(e) => prefs.setTab(e.value)}
   />
-  {#if tab === 'libraries'}
-    <Libraries {place} {nav} memo={keep('libraries')} />
-  {:else if tab === 'favorites'}
+  {#if tab === 'favorites'}
     <Favorites {place} {nav} memo={keep('favorites')} />
   {:else}
     <Home {place} {nav} memo={keep('home')} />

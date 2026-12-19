@@ -70,7 +70,8 @@ describe('a film', () => {
       const s = run.strings;
       const page = await titlePage(run, 'Charade');
       const detail = page.find('detail', 'Charade');
-      expect(detail.props.facts).toEqual(['1963', 'Comedy, Mystery', '1 h 10 min', 'NR', { text: '7.7', icon: 'star', label: s['fact.rating'] }, '1080p']);
+      // How long and how good a picture, then whom it is for and how it is rated.
+      expect(detail.props.facts).toEqual(['1963', 'Comedy, Mystery', '1 h 10 min', '1080p', 'NR', { text: '7.7', icon: 'star', label: s['fact.rating'] }]);
       expect(detail.props.text).toBe('About Charade.');
       // One version: no picker for it. The soundtrack and the subtitles as the server has them.
       expect(page.query('select', s['pick.version'])).toBeNull();
@@ -200,14 +201,19 @@ describe('a film', () => {
       const page = await titlePage(run, 'His Girl Friday');
       // The critics' score in words, the tagline in quotation marks as the description's first paragraph.
       const detail = page.find('detail', 'His Girl Friday');
-      expect(detail.props.facts).toContainEqual({ text: s['fact.critics'].replace('{n}', '99'), tone: 'ok' });
+      // Rotten Tomatoes' score: its own drawing, its name under the pointer, the line's colour.
+      const critics = detail.props.facts.find((f: unknown) => typeof f === 'object' && (f as { label?: string }).label === s['fact.critics_name']);
+      expect(critics).toMatchObject({ text: '99%' });
+      expect(critics.glyph).toStartWith('M');
+      expect(critics.tone).toBeUndefined();
       expect(detail.props.text).toStartWith('“She learned about men from him!”\n\n');
       // No bar of its own: how far it was left is a line along the button that goes on.
       expect(page.query('progress')).toBeNull();
       expect(page.find('button', (b) => b.props.kind === 'primary').props.progress).toBeCloseTo(600 / 5520, 5);
       const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
-      // What is left stands with the facts, beside how long it is: the row of buttons keeps to one line.
-      expect(detail.props.facts).toContainEqual({ text: s['play.left'].replace('{time}', left), tone: 'muted' });
+      // What is left is the Resume button's to say, not a line of its own nor a fact.
+      expect(detail.props.facts.some((f: unknown) => JSON.stringify(f).includes(left))).toBe(false);
+      expect(page.query('text', (x) => x.text.includes(left))).toBeNull();
       const resume = s['play.resume'].replace('{time}', '10:00');
 
       const resumed = await press(run, page, resume);

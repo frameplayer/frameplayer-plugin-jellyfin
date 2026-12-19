@@ -22,6 +22,15 @@
   // svelte-ignore state_referenced_locally
   kept.attach(place);
   const items = $derived(kept.data?.items);
+  /** What they are in, by kind under a heading of its own, as the server's web client lists them. */
+  const groups = $derived.by(() => {
+    if (!items) return [];
+    const of = (type: string) => items.filter((item) => item.Type === type);
+    return [
+      { key: 'movies', title: t('person.movies'), items: of('Movie') },
+      { key: 'series', title: t('person.series'), items: of('Series') },
+    ].filter((group) => group.items.length);
+  });
   const who = $derived<Item | null>(kept.data?.who ?? null);
 
   /**
@@ -68,10 +77,13 @@
   {:else if !items.length}
     <fp-message icon="people" title={t('person.empty_title')} />
   {:else}
-    <fp-grid label={page.name}>
-      {#each items as item (item.Id)}
-        <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
-      {/each}
-    </fp-grid>
+    {#each groups as group (group.key)}
+      <fp-heading level={3}>{group.title}</fp-heading>
+      <fp-grid label={group.title}>
+        {#each group.items as item (item.Id)}
+          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+        {/each}
+      </fp-grid>
+    {/each}
   {/if}
 </fp-detail>
