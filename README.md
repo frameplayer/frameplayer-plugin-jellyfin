@@ -3,9 +3,11 @@
 A plugin for [Frame Player 2](https://frameplayer.app): your own Jellyfin server inside the player, with no browser in
 between. Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin project, nor endorsed by it.
 
-![A film's page: its picture, ratings, description, Play and the choice of soundtrack and subtitles](docs/title.png)
+![A film's page: ratings, description, Resume, and the choice of soundtrack and subtitles](docs/title.jpg)
 
-![A library as a grid, with sorting, a genre, "unwatched" and "favorites"](docs/library.png)
+![Home: what you have begun, what is next up, the latest of each library](docs/home.jpg)
+
+![A library as a grid, with sorting, a genre, "unwatched" and "favorites"](docs/library.jpg)
 
 ## Installing
 
@@ -16,9 +18,10 @@ between. Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Je
 - **From a file:** take `frameplayer.jellyfin-<version>.fpplugin` from [the latest release](../../releases/latest) and
   open it (or drop it on the player, or Settings → Plugins → Install a plugin).
 
-Either way the player asks before it installs anything. Then switch the plugin on, press its button on the player's
-start screen and give your server's address. It needs Frame Player 2; pages look as above from 2.0.0-beta.104 on, and
-are plainer in earlier builds.
+Either way the player asks before it installs anything: choose **Install and switch on** (from 2.0.0-beta.107; in
+earlier builds a new plugin starts switched off, and its switch is in Settings → Plugins). Then press the plugin's
+button on the player's start screen and give your server's address. It needs Frame Player 2; pages look as above from
+2.0.0-beta.107 on, and are plainer in earlier builds.
 
 ## What a viewer gets
 
@@ -85,5 +88,5 @@ The documentation of the kit: https://frameplayer.app/plugins/docs
 
 ## Licence
 
-[MIT](LICENSE). The pictures above show a library of test files named after public-domain films; their posters and
-descriptions come from the server's own metadata providers.
+[MIT](LICENSE). The films in the pictures above do not exist: their names, posters and descriptions were made for
+these pictures.
