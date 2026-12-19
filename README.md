@@ -1,13 +1,47 @@
-# Jellyfin Client for Frame Player 2
+<p align="center">
+  <img src="icon.png" width="88" height="88" alt="">
+</p>
 
-A plugin for [Frame Player 2](https://frameplayer.app): your own Jellyfin server inside the player, with no browser in
-between. Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin project, nor endorsed by it.
+<h1 align="center">Jellyfin Client for Frame Player 2</h1>
 
-![A film's page: ratings, description, Resume, and the choice of soundtrack and subtitles](docs/title.jpg)
+<p align="center">
+  Your own Jellyfin server inside <a href="https://frameplayer.app">Frame Player 2</a>,<br>
+  with no browser in between.
+</p>
 
-![Home: what you have begun, what is next up, the latest of each library](docs/home.jpg)
+<p align="center">
+  <a href="https://github.com/frameplayer/frameplayer-plugin-jellyfin/releases/latest"><img src="https://img.shields.io/github/v/release/frameplayer/frameplayer-plugin-jellyfin?label=release&color=aa5cc3" alt="Latest release"></a>
+  <a href="https://frameplayer.app/plugins/frameplayer.jellyfin"><img src="https://img.shields.io/badge/Frame%20Player%202-in%20the%20catalog-aa5cc3" alt="In the Frame Player 2 catalog"></a>
+  <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20RU%20%C2%B7%20%E4%B8%AD%E6%96%87-aa5cc3" alt="In English, Russian and Chinese">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/frameplayer/frameplayer-plugin-jellyfin?color=aa5cc3" alt="License: MIT"></a>
+</p>
 
-![A library as a grid, with sorting, a genre, "unwatched" and "favorites"](docs/library.jpg)
+<p align="center">
+  <a href="https://frameplayer.app/plugins/frameplayer.jellyfin/install"><b>Install</b></a> ·
+  <a href="https://frameplayer.app/plugins/frameplayer.jellyfin">In the catalog</a> ·
+  <a href="https://frameplayer.app">Frame Player 2</a> ·
+  <a href="https://github.com/frameplayer/frameplayer-plugin-jellyfin/releases/latest">Releases</a>
+</p>
+
+<p align="center">
+  <img src="docs/title.jpg" width="820"
+       alt="A film's page: ratings, description, Resume, and the choice of soundtrack and subtitles">
+</p>
+
+<p align="center">
+  <a href="docs/home.jpg"><img src="docs/home.jpg" width="32%"
+     alt="Home: what you have begun, what is next up, the latest of each library"></a>
+  <a href="docs/library.jpg"><img src="docs/library.jpg" width="32%"
+     alt="A library as a grid, with sorting, a genre, unwatched and favorites"></a>
+  <a href="docs/series.jpg"><img src="docs/series.jpg" width="32%"
+     alt="A series: the next episode, its seasons and episodes"></a>
+</p>
+
+<p align="center">
+  <sub>A film's page, Home, a library and a series. Press a picture for its full size.</sub>
+</p>
+
+Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin project, nor endorsed by it.
 
 ## Installing
 
