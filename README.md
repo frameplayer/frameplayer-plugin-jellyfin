@@ -5,7 +5,7 @@
 <h1 align="center">Jellyfin Client for Frame Player 2</h1>
 
 <p align="center">
-  Your own Jellyfin server inside <a href="https://frameplayer.app">Frame Player 2</a>,<br>
+  Your own Jellyfin server inside <a href="https://frameplayer.app/v2">Frame Player 2</a>,<br>
   with no browser in between.
 </p>
 
@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://frameplayer.app/plugins/frameplayer.jellyfin/install"><b>Install</b></a> ·
   <a href="https://frameplayer.app/plugins/frameplayer.jellyfin">In the catalog</a> ·
-  <a href="https://frameplayer.app">Frame Player 2</a> ·
+  <a href="https://frameplayer.app/v2">Frame Player 2</a> ·
   <a href="https://github.com/frameplayer/frameplayer-plugin-jellyfin/releases/latest">Releases</a>
 </p>
 
