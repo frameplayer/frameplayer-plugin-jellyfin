@@ -76,6 +76,14 @@ live('a real server', () => {
     expect((await part.arrayBuffer()).byteLength).toBe(1024);
   });
 
+  test('an episode and a film are named by their numbers in the public catalogs', async () => {
+    const [series] = await items('includeItemTypes=Series&searchTerm=Beverly&fields=ProviderIds');
+    const episode = (await items(`includeItemTypes=Episode&parentId=${series.Id}`)).find((e) => e.ParentIndexNumber === 2 && e.IndexNumber === 1);
+    expect((await film(episode.Id)).ids).toEqual({ tmdb: 1930, imdb: 'tt0055662', season: 2, episode: 1 });
+    const [movie] = await items('includeItemTypes=Movie&searchTerm=Charade');
+    expect((await film(movie.Id)).ids).toEqual({ tmdb: 4808, imdb: 'tt0056923' });
+  });
+
   test('subtitle files beside a film are given, and the server answers for them', async () => {
     const [movie] = await items('includeItemTypes=Movie&searchTerm=Night%20of%20the%20Living');
     const made = await film(movie.Id);

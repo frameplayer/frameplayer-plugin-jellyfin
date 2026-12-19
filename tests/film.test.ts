@@ -4,6 +4,7 @@
 import { describe, expect, test } from 'bun:test';
 import { startPlugin } from '@frameplayer/plugin/test';
 import manifest from '../plugin.json';
+import { idsOf } from '../src/lib/ids';
 import { fakeJellyfin, ID, SERVER, SERVER_ID, type Fake } from './fake-jellyfin';
 
 type Run = Awaited<ReturnType<typeof startPlugin>>;
@@ -161,6 +162,43 @@ describe('a film that opens', () => {
       // An episode the server knows no opening of has nothing to skip: the player finds it itself.
       expect((await run.open({ key: ID.s1e2, source: SERVER_ID }))!.skip).toBeUndefined();
     });
+  });
+
+  test('an episode is named by its series in the public catalogs, a film by itself', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      expect((await run.open({ key: ID.s2e1, source: SERVER_ID }))!.ids).toEqual({ tmdb: 1930, imdb: 'tt0055662', season: 2, episode: 1 });
+      expect((await run.open({ key: ID.charade, source: SERVER_ID }))!.ids).toEqual({ tmdb: 4808, imdb: 'tt0056923' });
+      expect((await run.open({ key: ID.special, source: SERVER_ID }))!.ids).toBeUndefined();
+      expect((await run.open({ key: ID.garden, source: SERVER_ID }))!.ids).toBeUndefined();
+
+      // Nothing plays of an episode the player only reads the ends of: the numbers are not asked for.
+      const asked = fake.sent('GET', '/Items').length;
+      expect((await run.open({ key: ID.s1e2, source: SERVER_ID, prepare: true }))!.ids).toBeUndefined();
+      expect(fake.sent('GET', '/Items').length).toBe(asked);
+
+      // Without them the episode plays all the same.
+      fake.fail(500, /^\/Items$/);
+      const film = await run.open({ key: ID.s1e2, source: SERVER_ID });
+      expect(film!.key).toBe(ID.s1e2);
+      expect(film!.ids).toBeUndefined();
+    });
+  });
+
+  test('an anime is named by the entry its episode is counted in', () => {
+    const at = (season: number, more = {}) => ({ Id: 'e', Type: 'Episode', ParentIndexNumber: season, IndexNumber: 3, ...more });
+    const series = { Id: 's', ProviderIds: { AniList: '154587', anidb: '17617', Tmdb: '209867', Imdb: 'tt22248376' } };
+    expect(idsOf(at(1), series)).toEqual({ anilist: 154587, anidb: 17617, episode: 3 });
+    // The series' entry is its first season: a later one goes by its own, or by the whole series.
+    expect(idsOf(at(2), series, { Id: 'n', ProviderIds: { AniList: '182255' } })).toEqual({ anilist: 182255, episode: 3 });
+    expect(idsOf(at(2), series)).toEqual({ tmdb: 209867, imdb: 'tt22248376', season: 2, episode: 3 });
+    expect(idsOf(at(2), { Id: 's', ProviderIds: { AniList: '154587' } })).toBeUndefined();
+    // Where the numbers would be of another episode, or are no numbers, nothing is said.
+    expect(idsOf(at(2), { ...series, DisplayOrder: 'dvd' })).toBeUndefined();
+    expect(idsOf(at(1, { IndexNumberEnd: 4 }), series)).toBeUndefined();
+    expect(idsOf(at(0), series)).toBeUndefined();
+    expect(idsOf(at(1), { Id: 's', ProviderIds: { Imdb: '', Tmdb: 'x', AniDB: '0' } })).toBeUndefined();
+    expect(idsOf(at(1))).toBeUndefined();
   });
 
   test('a server that knows nothing of openings and credits is asked about them once', async () => {

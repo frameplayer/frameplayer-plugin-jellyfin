@@ -112,6 +112,7 @@ interface Entry {
   ParentIndexNumber?: number;
   SeriesId?: string;
   SeasonId?: string;
+  ProviderIds?: Record<string, string>;
   // What only the item's own answer or another endpoint says.
   sources?: Source[];
   chapters?: { StartPositionTicks: number; Name: string }[];
@@ -186,6 +187,7 @@ function library(extraFilms: number): Entry[] {
   add({ Id: ID.music, Name: 'Music', Type: 'CollectionFolder', CollectionType: 'music' });
 
   film(ID.charade, 'Charade', 1963, 4200, {
+    ProviderIds: { Imdb: 'tt0056923', Tmdb: '4808' },
     Genres: ['Comedy', 'Mystery'],
     CommunityRating: 7.7,
     // The tracks are not in the order the player counts them in: a subtitle track first, the soundtracks at 2 and 3.
@@ -231,7 +233,7 @@ function library(extraFilms: number): Entry[] {
   }
 
   add({
-    Id: ID.series, Name: 'The Beverly Hillbillies', Type: 'Series', ParentId: ID.shows, ProductionYear: 1962, Status: 'Ended',
+    Id: ID.series, Name: 'The Beverly Hillbillies', Type: 'Series', ProviderIds: { Imdb: 'tt0055662', Tmdb: '1930', Tvdb: '71471' }, ParentId: ID.shows, ProductionYear: 1962, Status: 'Ended',
     PremiereDate: '1962-09-26T00:00:00.0000000Z', EndDate: '1971-03-23T00:00:00.0000000Z', Genres: ['Comedy'], CommunityRating: 6.9,
     OfficialRating: 'TV-G', Overview: 'A family strikes oil.',
     people: [{ Id: 'ebsen', Name: 'Buddy Ebsen', Role: 'Jed Clampett', Type: 'Actor', PrimaryImageTag: 'portrait-ebsen' }],
@@ -385,7 +387,8 @@ export function fakeJellyfin(options: { films?: number; quickConnect?: boolean; 
   function listItems(q: (name: string) => string | undefined) {
     const parent = q('parentId');
     const recursive = q('recursive') === 'true';
-    let found = parent ? (recursive ? under(parent) : kids(parent)) : entries.filter((e) => e.Type !== 'CollectionFolder');
+    const ids = q('ids')?.split(',');
+    let found = ids ? entries.filter((e) => ids.includes(e.Id)) : parent ? (recursive ? under(parent) : kids(parent)) : entries.filter((e) => e.Type !== 'CollectionFolder');
     const kinds = q('includeItemTypes')?.split(',');
     if (kinds) found = found.filter((e) => kinds.includes(e.Type));
     const words = q('searchTerm')?.toLowerCase();

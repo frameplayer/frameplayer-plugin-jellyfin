@@ -48,7 +48,7 @@ export function authorization(account: Account, token?: string | null): string {
 /** What a card needs of an item, asked for by name so the server sends no more. */
 const CARD_FIELDS = 'PrimaryImageAspectRatio,ProductionYear,Overview,CommunityRating,OfficialRating,Genres,MediaStreams,ChildCount,RecursiveItemCount';
 /** What a title's page needs on top. */
-const PAGE_FIELDS = `${CARD_FIELDS},People,Chapters,MediaSources,Taglines,Studios,OriginalTitle`;
+const PAGE_FIELDS = `${CARD_FIELDS},People,Chapters,MediaSources,Taglines,Studios,OriginalTitle,ProviderIds`;
 const CARD_IMAGES = 'Primary,Backdrop,Thumb';
 
 export type SortBy = 'SortName' | 'DateCreated' | 'DateLastContentAdded' | 'PremiereDate' | 'CommunityRating' | 'DatePlayed' | 'Random' | 'Runtime';
@@ -162,6 +162,8 @@ export function connect(account: Account, token: string | null) {
     episodes: (seriesId: string, seasonId?: string, fields = 'Overview,MediaStreams,CommunityRating') =>
       // Without the ones the server only knows of: nothing of them plays.
       get<Items>(`/Shows/${seriesId}/Episodes`, { userId: uid(), seasonId, fields, isMissing: false, enableUserData: true, enableImageTypes: 'Primary,Thumb', imageTypeLimit: 1 }),
+    /** These items' numbers in the public catalogs, and nothing else of them. */
+    numbers: (ids: string[]) => get<Items>('/Items', { userId: uid(), ids, fields: 'ProviderIds', enableImages: false, enableUserData: false }),
     /** Where the opening and the credits are, where the server knows (10.10 and later, with a plugin that finds them). */
     segments: (id: string) => get<{ Items?: MediaSegment[] }>(`/MediaSegments/${id}`),
 

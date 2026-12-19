@@ -69,7 +69,9 @@ button on the player's start screen and give your server's address. It needs Fra
   seasons and episodes. **Collections**.
 - **Playing**: the file as it is whenever the player decodes it (the player's own list of codecs is told to the
   server); a converted stream under the limit set in the plugin's settings. Subtitle files beside the film, chapters,
-  the opening and the credits where the server knows them (Skip), the whole series as the queue (Next, Previous, the
+  the opening and the credits where the server knows them (Skip), and where it does not, the ones other viewers marked
+  in AniSkip and IntroDB, found by the title's numbers in the public catalogs (from 2.0.0-beta.111; the player looks on
+  the viewer's computer and sends the numbers nowhere), the whole series as the queue (Next, Previous, the
   next episode by itself), a film's versions in the player's audio menu, and in a converted stream its soundtracks too.
 - **Progress** goes to the server while a film plays, so every device goes on from the same place; a film in the
   player's history is asked of the server again, never kept by its address.
@@ -113,7 +115,7 @@ made for it.
 | `plugin.json`, `locales/` | The manifest and the plugin's words (English, Russian, Chinese) |
 | `src/plugin.ts` | The plugin: its section and search, its settings, `open` and `playback` |
 | `src/jellyfin/` | The server: one function per request (`api.ts`), what the player decodes in the server's terms (`profile.ts`) |
-| `src/lib/` | Pure: an item as a card and as a page (`items.ts`), the film the player is handed (`film.ts`) |
+| `src/lib/` | Pure: an item as a card and as a page (`items.ts`), the film the player is handed (`film.ts`), its numbers in the public catalogs (`ids.ts`) |
 | `src/state/` | The session and sign-in, what the pages ask, playing and its reports, what the viewer set, where they are |
 | `src/sections/library.svelte` | The section's root: the tabs and the pages gone to |
 | `src/pages/`, `src/components/` | The pages |

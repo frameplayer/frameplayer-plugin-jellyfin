@@ -116,6 +116,13 @@ export interface Item {
   IndexNumber?: number;
   /** An episode's season number. */
   ParentIndexNumber?: number;
+  /** The last of the episodes one file holds. */
+  IndexNumberEnd?: number;
+
+  /** Its numbers in the public catalogs: `Imdb`, `Tmdb`, with the server's plugins `AniDB`, `AniList`. */
+  ProviderIds?: Record<string, string | null>;
+  /** How a series' episodes are numbered, where not as they were aired: `dvd`, `absolute`… */
+  DisplayOrder?: string;
 
   // Pictures: an address needs the item's id and the picture's tag.
   ImageTags?: Record<string, string>;

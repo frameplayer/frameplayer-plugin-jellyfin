@@ -3,7 +3,7 @@
 // Pure: the item, the server's answer and the viewer's choice in; the film for `player.open` (or for `open`'s
 // answer) and what the server is told about its playback out. Nothing is asked here.
 
-import type { Film, FilmVariant, QueuedFilm } from '@frameplayer/plugin';
+import type { Film, FilmIds, FilmVariant, QueuedFilm } from '@frameplayer/plugin';
 import type { Api } from '../jellyfin/api';
 import type { Item, MediaSegment, MediaSource, MediaStream, PlaybackInfo, PlayState } from '../jellyfin/types';
 import { episodeCode, playTitle, sourceName, stoppedAt, streamName } from './items';
@@ -97,12 +97,13 @@ export interface FilmInput {
   /** An episode's series, in its order. */
   episodes?: readonly Item[];
   segments?: readonly MediaSegment[];
+  ids?: FilmIds;
   /** The file itself whatever the server would rather send: for a film the player only reads the ends of. */
   asFile?: boolean;
 }
 
 /** The film and its report state; null when the server has no stream of it for this player. */
-export function filmOf({ api, item, info, choice = {}, serverId, episodes, segments, asFile }: FilmInput): Made | null {
+export function filmOf({ api, item, info, choice = {}, serverId, episodes, segments, ids, asFile }: FilmInput): Made | null {
   const source = info?.MediaSources?.find((s) => s.Id === choice.sourceId) ?? info?.MediaSources?.[0];
   if (!source) return null;
   const { audio, inside, beside, subtitles } = tracksOf(source);
@@ -170,6 +171,7 @@ export function filmOf({ api, item, info, choice = {}, serverId, episodes, segme
   if (chapters.length > 1) film.chapters = chapters;
   const skip = skipOf(segments);
   if (skip) film.skip = skip;
+  if (ids) film.ids = ids;
 
   // The film's other streams, for the player's audio menu: its versions, and the soundtracks of a converted
   // stream, which carries one of them.

@@ -1,11 +1,12 @@
 // Playing: the film the player is handed for an item, the film it asks for again from its history and its queue,
 // and what the server is told while one plays.
 
-import { log, player, t, toast, type Capabilities, type Film, type PlaybackEvent, type Refusal } from '@frameplayer/plugin';
+import { log, player, t, toast, type Capabilities, type Film, type FilmIds, type PlaybackEvent, type Refusal } from '@frameplayer/plugin';
 import { ServerError, Unauthorized, type Api } from '../jellyfin/api';
 import { deviceProfile, UNLIMITED } from '../jellyfin/profile';
 import type { Item, MediaSegment, PlayState } from '../jellyfin/types';
 import { filmOf, parseVariant, type Choice, type Made } from '../lib/film';
+import { idsOf } from '../lib/ids';
 import { toTicks } from '../lib/util';
 import { prefs } from './prefs.svelte';
 import { jf } from './session.svelte';
@@ -74,6 +75,15 @@ async function seriesOf(api: Api, item: Item): Promise<Item[] | undefined> {
   return all?.filter((e) => e.ParentIndexNumber !== 0 || item.ParentIndexNumber === 0);
 }
 
+/** Which title it is in the public catalogs. An episode's own numbers are no use there: its series' and its season's are. */
+async function catalogued(api: Api, item: Item): Promise<FilmIds | undefined> {
+  if (item.Type !== 'Episode') return idsOf(item);
+  const wanted = [item.SeriesId, item.SeasonId].filter((id): id is string => !!id);
+  const known = wanted.length ? (await api.numbers(wanted).catch(() => null))?.Items : undefined;
+  const of = (id: string | undefined) => known?.find((i) => i.Id === id);
+  return idsOf(item, of(item.SeriesId), of(item.SeasonId));
+}
+
 interface How {
   /** Nothing will play: the player reads the film's ends, so the file itself is given. */
   prepare?: boolean;
@@ -88,7 +98,7 @@ function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
   return jf.ask(async (api) => {
     const [item, decodes] = await Promise.all([api.item(id), capabilities()]);
     const most = prefs.quality || UNLIMITED;
-    const [info, episodes, segments] = await Promise.all([
+    const [info, episodes, segments, ids] = await Promise.all([
       api.playbackInfo(id, deviceProfile(decodes, most), {
         MaxStreamingBitrate: most,
         StartTimeTicks: 0,
@@ -100,8 +110,9 @@ function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
       }),
       how.alone ? undefined : seriesOf(api, item),
       segmentsOf(api, id),
+      how.prepare ? undefined : catalogued(api, item),
     ]);
-    const made = filmOf({ api, item, info, choice, serverId: jf.account!.serverId, episodes, segments, asFile: how.prepare });
+    const made = filmOf({ api, item, info, choice, serverId: jf.account!.serverId, episodes, segments, ids, asFile: how.prepare });
     if (!made) throw new NoStream();
     return made;
   });
