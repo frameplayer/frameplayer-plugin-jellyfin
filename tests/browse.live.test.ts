@@ -48,10 +48,9 @@ live('browsing a real server', () => {
     });
     return { run, asked };
   };
-  /** The Movies library opened from the Libraries tab, its first page read. */
+  /** The Movies library opened from the home page's first shelf, its first page read. */
   const openMovies = async (run: Run) => {
     const page = await run.mount();
-    await page.choose('tabs', 'libraries');
     await run.until(() => page.find('card', 'Movies'));
     await page.press('card', 'Movies');
     await run.until(() => cardsOf(page.find('grid', 'Movies')).length > 0 && !page.find('grid', 'Movies').props.busy);
@@ -92,15 +91,13 @@ live('browsing a real server', () => {
     }
   });
 
-  test('the libraries tab shows the libraries, and one opens as a grid of its films', async () => {
+  test('the home page\'s first shelf shows the libraries, and one opens as a grid of its films', async () => {
     const { run } = await start();
     try {
       const page = await run.mount();
-      await page.choose('tabs', 'libraries');
-      await run.until(() => page.find('card', 'Movies'));
-      expect(page.all('card').map((card) => card.props.title).sort()).toEqual(['Movies', 'Shows']);
+      const shelf = await run.until(() => page.find('shelf', run.strings['tab.libraries']));
+      expect(shelf.kids.filter((k: any) => k.tag === 'fp-card').map((card: any) => card.props.title).sort()).toEqual(['Movies', 'Shows']);
       expect(page.find('card', 'Movies').props.image).toContain(new URL(URL_!).origin);
-      expect(run.storage.prefs.tab).toBe('libraries');
 
       await page.press('card', 'Movies');
       const grid = await run.until(() => (cardsOf(page.find('grid', 'Movies')).length ? page.find('grid', 'Movies') : null));

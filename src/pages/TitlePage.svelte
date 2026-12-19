@@ -1,7 +1,7 @@
 <script lang="ts">
   // The page of something that plays (a film, an episode, a video): which version, soundtrack and subtitles,
   // the buttons that play it, its marks, its people and what is like it.
-  import { t } from '@frameplayer/plugin';
+  import { app, t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
   import { Marks } from '../components/Marks.svelte';
   import TitleMarks from '../components/TitleMarks.svelte';
@@ -10,7 +10,7 @@
   import type { Item } from '../jellyfin/types';
   import { tracksOf } from '../lib/film';
   import { backdrop, facts, overview, pageName, picture, remaining, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
-  import { clock, toSeconds } from '../lib/util';
+  import { clock, playerSince, toSeconds } from '../lib/util';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay, type Choice } from '../state/playing';
   import { jf } from '../state/session.svelte';
@@ -65,6 +65,13 @@
     return at > 0 && length > 0 ? Math.min(1, at / length) : undefined;
   });
   const marks = new Marks(() => item);
+  /** How much is left of it, said under the pointer over the button that goes on. */
+  const left = $derived(remaining(item));
+  // Starting over is an icon alone, which leaves the row room for the soundtrack and the subtitles: the player's
+  // `start`, round and filled beside the button that goes on. A player before 2.0.0-beta.110 has neither the icon nor
+  // the round button, so there it is drawn here: round back to the beginning, against the clock, and play.
+  const round = playerSince(app.version, 110);
+  const RESTART = 'M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4.5 4.2v4.2h4.2M10.4 8.9v6.2l4.9-3.1z';
   let busy = $state<'' | 'play' | 'restart'>('');
   async function start(what: 'play' | 'restart') {
     if (busy) return;
@@ -139,10 +146,14 @@
 
   <fp-row gap="s" align="center">
     {#if at > 0}
-      <fp-button kind="primary" icon="play" progress={part} busy={busy === 'play'} onpress={() => start('play')}>
+      <fp-button kind="primary" icon="play" progress={part} tip={left ? t('play.left', { time: left }) : undefined} busy={busy === 'play'} onpress={() => start('play')}>
         {t('play.resume', { time: clock(at) })}
       </fp-button>
-      <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
+      {#if round}
+        <fp-button kind="primary" size="l" icon="start" label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
+      {:else}
+        <fp-button glyph={RESTART} label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
+      {/if}
     {:else}
       <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
     {/if}
@@ -153,9 +164,6 @@
     {/if}
     {#if item.Type === 'Episode' && item.SeriesId}
       <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId!, seen: { title: pageName(item), image: picture(api, item) } })}>{t('title.series')}</fp-button>
-    {/if}
-    {#if remaining(item)}
-      <fp-text tone="muted">{t('play.left', { time: remaining(item) })}</fp-text>
     {/if}
   </fp-row>
 

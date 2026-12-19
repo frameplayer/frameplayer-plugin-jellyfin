@@ -35,9 +35,10 @@ async function titlePage(run: Run, name: string): Promise<Surface> {
 }
 
 /** Presses a button once it is free, and gives the film the player was handed for it. */
+/** Presses a button by its words, or by its name for a screen reader when it is an icon alone. */
 async function press(run: Run, page: Surface, label: string) {
   const before = run.opened.length;
-  await page.press(await run.until(() => page.find('button', (b) => b.text === label && b.props.busy !== true)));
+  await page.press(await run.until(() => page.find('button', (b) => (b.text === label || b.props.label === label) && b.props.busy !== true)));
   return run.until(() => run.opened[before]);
 }
 
@@ -69,7 +70,8 @@ describe('a film', () => {
       const s = run.strings;
       const page = await titlePage(run, 'Charade');
       const detail = page.find('detail', 'Charade');
-      expect(detail.props.facts).toEqual(['1963', 'Comedy, Mystery', '1 h 10 min', 'NR', { text: '7.7', icon: 'star', label: s['fact.rating'] }, '1080p']);
+      // How long and how good a picture, then whom it is for and how it is rated.
+      expect(detail.props.facts).toEqual(['1963', 'Comedy, Mystery', '1 h 10 min', '1080p', 'NR', { text: '7.7', icon: 'star', label: s['fact.rating'] }]);
       expect(detail.props.text).toBe('About Charade.');
       // One version: no picker for it. The soundtrack and the subtitles as the server has them.
       expect(page.query('select', s['pick.version'])).toBeNull();
@@ -192,6 +194,18 @@ describe('a film', () => {
     });
   });
 
+  test('a film the critics did not like has its score under a green splash', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      const page = await titlePage(run, 'The Gold Rush');
+      const facts = page.find('detail', 'The Gold Rush').props.facts;
+      const critics = facts.find((f: unknown) => typeof f === 'object' && (f as { label?: string }).label === run.strings['fact.critics_name']);
+      expect(critics).toMatchObject({ text: '45%' });
+      expect(critics.glyph.map((shape: { fill: string }) => shape.fill)).toEqual(['#62a52b']);
+      expect(critics.tone).toBeUndefined();
+    });
+  });
+
   test('a film under way resumes from where it was left, or plays from the beginning', async () => {
     const fake = fakeJellyfin();
     await watch(viewer(fake), async (run) => {
@@ -199,25 +213,52 @@ describe('a film', () => {
       const page = await titlePage(run, 'His Girl Friday');
       // The critics' score in words, the tagline in quotation marks as the description's first paragraph.
       const detail = page.find('detail', 'His Girl Friday');
-      expect(detail.props.facts).toContainEqual({ text: s['fact.critics'].replace('{n}', '99'), tone: 'ok' });
+      // Rotten Tomatoes' score: a drawing in colours of its own (a red tomato for a film the critics liked), its name
+      // under the pointer, and the number in the line's colour.
+      const critics = detail.props.facts.find((f: unknown) => typeof f === 'object' && (f as { label?: string }).label === s['fact.critics_name']);
+      expect(critics).toMatchObject({ text: '99%' });
+      expect(critics.glyph.map((shape: { fill: string }) => shape.fill)).toEqual(['#e5392d', '#3f9d3c']);
+      for (const shape of critics.glyph) expect(shape.d).toStartWith('M');
+      expect(critics.tone).toBeUndefined();
       expect(detail.props.text).toStartWith('“She learned about men from him!”\n\n');
       // No bar of its own: how far it was left is a line along the button that goes on.
       expect(page.query('progress')).toBeNull();
       expect(page.find('button', (b) => b.props.kind === 'primary').props.progress).toBeCloseTo(600 / 5520, 5);
       const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
-      expect(page.find('text', (x) => x.text === s['play.left'].replace('{time}', left))).toBeTruthy();
+      // What is left is the Resume button's to say, under the pointer: not a line of its own nor a fact.
+      expect(detail.props.facts.some((f: unknown) => JSON.stringify(f).includes(left))).toBe(false);
+      expect(page.query('text', (x) => x.text.includes(left))).toBeNull();
+      expect(page.find('button', (b) => b.props.progress !== undefined).props.tip).toBe(s['play.left'].replace('{time}', left));
       const resume = s['play.resume'].replace('{time}', '10:00');
 
       const resumed = await press(run, page, resume);
       expect(resumed.resume).toEqual({ position: 600, updatedAt: Date.parse(fake.mark(ID.friday).LastPlayedDate!) });
       expect(resumed.startAt).toBeUndefined();
 
+      // Starting over is the player's icon alone, round and filled beside the button that goes on, named for a
+      // screen reader: not the player's loop (`repeat`).
+      const over = page.find('button', (b) => b.props.label === s['play.restart']);
+      expect(over.text).toBe('');
+      expect(over.props).toMatchObject({ icon: 'start', size: 'l', kind: 'primary' });
+      expect(over.props.glyph).toBeUndefined();
       const restarted = await press(run, page, s['play.restart']);
       expect(restarted.startAt).toBe(0);
       expect(restarted.resume).toBeUndefined();
       // Where to begin is the player's: the server is asked for the film from its start either way.
       expect(infos(fake).map((r) => r.body.StartTimeTicks)).toEqual([0, 0]);
     });
+  });
+
+  test('a film the server no longer has, or does not let this account play, is said so', async () => {
+    for (const [status, key] of [[404, 'error.gone'], [403, 'error.forbidden']] as const) {
+      const fake = fakeJellyfin();
+      await watch(viewer(fake), async (run) => {
+        const page = await titlePage(run, 'Charade');
+        fake.fail(status, /PlaybackInfo$/);
+        await page.press(page.find('button', run.strings['play.play']));
+        await run.until(() => run.toasts.includes(run.strings[key]));
+      });
+    }
   });
 
   test('the marks stand at the end of the title\'s line, and a press changes what the server keeps', async () => {

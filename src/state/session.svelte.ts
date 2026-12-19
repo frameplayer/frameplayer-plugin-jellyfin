@@ -7,7 +7,7 @@
 
 import { app, log, requestOrigin, secrets, storage, t } from '@frameplayer/plugin';
 import { connect, Unauthorized, type Api } from '../jellyfin/api';
-import { newDeviceId, originOf, serverAddress } from '../lib/util';
+import { isHomeName, newDeviceId, originOf, serverAddress } from '../lib/util';
 
 /** The server once it was found, the user once signed in. Kept in `storage`; the token is in `secrets`. */
 export interface Account {
@@ -135,8 +135,10 @@ class Session {
     } catch (e) {
       await storage.remove('asked');
       log.warn('address:', String((e as Error)?.message ?? e));
-      // A name only the home network answers for (`nas`, `media.local`): the player cannot let a plugin reach it.
-      throw new Error(t('error.digits'));
+      // The player refuses before it asks the viewer, and says why in words meant for the log alone. Which refusal
+      // it was is told by the address: a name only the home network answers for (`nas`, `media.local`) the player
+      // lets no plugin reach; any other address that got this far is well formed, so nothing answered for its name.
+      throw new Error(isHomeName(server) ? t('error.digits') : t('error.no_name'));
     }
     if (!yes) {
       await storage.remove('asked');

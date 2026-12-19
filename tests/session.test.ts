@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { startPlugin } from '@frameplayer/plugin/test';
-import { playerSince, serverAddress } from '../src/lib/util';
+import { isHomeName, playerSince, serverAddress } from '../src/lib/util';
 import { fakeJellyfin, SERVER, SERVER_ID, SERVER_NAME, SERVER_VERSION, USER } from './fake-jellyfin';
 
 type Run = Awaited<ReturnType<typeof startPlugin>>;
@@ -68,16 +68,33 @@ describe('the server address', () => {
     });
   });
 
+  // The player's refusal is words for the log, which may change: the reason shown is read from the address alone.
+  const refuse = () => {
+    throw new Error('refused, in words the plugin does not read');
+  };
+
   test('a name the player cannot let a plugin reach asks for the address in digits', async () => {
-    const refuse = () => {
-      throw new Error('a name only the home network answers for');
-    };
+    for (const [typed, asked] of [['nas', 'http://nas:8096'], ['media.local', 'http://media.local:8096'], ['https://tv.lan', 'https://tv.lan']] as const) {
+      await watch({ requestOrigin: refuse }, async (run) => {
+        const page = await typeAddress(run, typed);
+        await run.until(() => addressField(page).props.error === run.strings['error.digits']);
+        expect(run.asked).toEqual([asked]);
+        expect(run.storage.asked).toBeUndefined();
+      });
+    }
+  });
+
+  test('any other name the player refuses is one nothing answers for', async () => {
     await watch({ requestOrigin: refuse }, async (run) => {
-      const page = await typeAddress(run, 'nas');
-      await run.until(() => addressField(page).props.error === run.strings['error.digits']);
-      expect(run.asked).toEqual(['http://nas:8096']);
+      const page = await typeAddress(run, 'nas.example.com');
+      await run.until(() => addressField(page).props.error === run.strings['error.no_name']);
       expect(run.storage.asked).toBeUndefined();
     });
+  });
+
+  test('a name of the home network is told by its shape', () => {
+    for (const home of ['http://nas:8096', 'http://media.local:8096', 'https://tv.lan', 'http://box.home.arpa', 'http://NAS.Internal:8096', 'http://nas.home']) expect(isHomeName(home)).toBe(true);
+    for (const other of ['http://192.168.1.20:8096', 'http://localhost:8096', 'http://[fd00::1]:8096', 'https://media.example.net', 'https://local.example.com', 'not an address']) expect(isHomeName(other)).toBe(false);
   });
 
   test('what is no address is said so under the field, and the player is not asked', async () => {

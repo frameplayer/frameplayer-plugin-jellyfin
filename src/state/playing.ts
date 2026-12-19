@@ -131,6 +131,7 @@ export async function play(id: string, choice: Choice = {}): Promise<void> {
     made = await build(id, choice);
   } catch (e) {
     log.warn('play:', String((e as Error)?.message ?? e));
+    if (e instanceof ServerError && (e.status === 403 || e.status === 404)) throw new Error(t(e.status === 403 ? 'error.forbidden' : 'error.gone'));
     throw new Error(e instanceof NoStream ? t('error.no_stream') : e instanceof Unauthorized ? t('error.expired') : t('error.unreachable'));
   }
   pending.set(made.film.key, { made, choice });

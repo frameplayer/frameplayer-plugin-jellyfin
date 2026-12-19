@@ -29,15 +29,25 @@ export interface Home {
   latest: { library: Item; items: Item[] }[];
 }
 
+/** The question for the libraries while it is under way: the home page and its first shelf ask it once between them. */
+let viewsAsked: { of: string; answer: Promise<Item[]> } | null = null;
+
 export function libraries(): Promise<Item[]> {
-  return jf.ask(async (api) => ((await api.libraries())?.Items ?? []).filter(shown));
+  const of = `${jf.account?.serverId}|${jf.account?.userId}`;
+  if (viewsAsked?.of === of) return viewsAsked.answer;
+  const asked = { of, answer: jf.ask(async (api) => ((await api.libraries())?.Items ?? []).filter(shown)) };
+  viewsAsked = asked;
+  const done = () => {
+    if (viewsAsked === asked) viewsAsked = null;
+  };
+  asked.answer.then(done, done);
+  return asked.answer;
 }
 
 /** The home page: what is under way, what is next, and the newest of each library. A row the server refused is left out. */
 export function home(): Promise<Home> {
   return jf.ask(async (api) => {
-    const [resume, nextUp, views] = await Promise.all([api.resume().catch(() => null), api.nextUp(16, undefined, false).catch(() => null), api.libraries()]);
-    const all = (views?.Items ?? []).filter(shown);
+    const [resume, nextUp, all] = await Promise.all([api.resume().catch(() => null), api.nextUp(16, undefined, false).catch(() => null), libraries()]);
     const fresh = all.filter((l) => String(l.CollectionType).toLowerCase() !== 'boxsets').slice(0, 8);
     const latest = await Promise.all(fresh.map((l) => api.latest(l.Id, 16).catch(() => [])));
     return {
@@ -83,8 +93,67 @@ export function genres(parentId: string): Promise<string[]> {
 }
 
 /** One item with everything a title's page shows: people, versions, chapters. */
-export function item(id: string): Promise<Item> {
-  return jf.ask((api) => api.item(id));
+/**
+ * Items asked for, by id, for the account and the revision they were asked at: a page opened from a card the home
+ * asked ahead (`itemsAhead`) is drawn at once. A revision is what the server knows of the viewer moving (a film
+ * ended, a mark set), so what is kept is never older than the viewer's own last change.
+ */
+const asked = new Map<string, { item: Promise<Item>; value?: Item }>();
+let askedOf = '';
+const ITEMS_AHEAD = 40;
+const ITEMS_AT_ONCE = 3;
+const KEPT_ITEMS = 200;
+
+function keptItems() {
+  const of = `${jf.account?.serverId}|${jf.account?.userId}|${jf.revision}`;
+  if (of !== askedOf) {
+    asked.clear();
+    askedOf = of;
+  }
+  return asked;
+}
+
+/** An item, the one asked for already when there is one; `fresh` asks the server again and keeps its answer instead. */
+export function item(id: string, fresh = false): Promise<Item> {
+  const kept = keptItems();
+  const had = kept.get(id);
+  if (had && !fresh) return had.item;
+  const entry: { item: Promise<Item>; value?: Item } = { item: jf.ask((api) => api.item(id)) };
+  entry.item.then(
+    (value) => (entry.value = value),
+    () => kept.get(id) === entry && kept.delete(id),
+  );
+  if (kept.size >= KEPT_ITEMS) kept.delete(kept.keys().next().value!);
+  kept.set(id, entry);
+  return entry.item;
+}
+
+/** An item already answered, for a page to draw at once; null when it is still to be asked. */
+export function itemNow(id: string): Item | null {
+  return keptItems().get(id)?.value ?? null;
+}
+
+/** The items of the cards a page shows, asked a few at a time, so that the page each opens is drawn at once. */
+export async function itemsAhead(ids: readonly string[]): Promise<void> {
+  const kept = keptItems();
+  const wanted = [...new Set(ids)].filter((id) => id && !kept.has(id)).slice(0, ITEMS_AHEAD);
+  // The ids are of this server, this account and what it knew: none of them is asked once any of that changed (a
+  // sign-out and another sign-in while the queue went on).
+  const of = askedOf;
+  let next = 0;
+  const one = async () => {
+    while (next < wanted.length) {
+      keptItems();
+      if (askedOf !== of) return;
+      await item(wanted[next++]).catch(() => {});
+    }
+  };
+  await Promise.all(Array.from({ length: ITEMS_AT_ONCE }, one));
+}
+
+/** Who a person is, as the server knows them. */
+export function person(id: string): Promise<Item> {
+  return jf.ask((api) => api.person(id));
 }
 
 export interface SeriesPage {

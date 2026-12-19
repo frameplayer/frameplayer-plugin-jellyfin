@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from 'svelte';
   import type { Item } from '../jellyfin/types';
   import { isPlayable } from '../lib/items';
-  import { item as ask } from '../state/library';
+  import { item as ask, itemNow } from '../state/library';
   import type { PageProps, Seen } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
   import CollectionPage from './CollectionPage.svelte';
@@ -16,7 +16,15 @@
   // The page's keep is one object for as long as the page is shown.
   const kept = untrack(() => memo);
 
-  // Kept in the memo, so that coming back to the page draws it at once.
+  // Kept in the memo, so that coming back to the page draws it at once; or asked ahead by the page its card was on.
+  // An item asked ahead is drawn at once and asked again at once, quietly: another device may have moved its progress
+  // or its marks since, which this plugin's revision does not know.
+  const ahead = untrack(() => (kept.item ? null : itemNow(id)));
+  if (ahead) {
+    kept.item = ahead;
+    kept.itemAt = jf.revision;
+  }
+  let fresh = !!ahead;
   let item = $state.raw<Item | null>(kept.item ?? null);
   let failed = $state(false);
   let waiting = false;
@@ -27,7 +35,7 @@
   /** A series' page asks for the series itself; a season is only the way to it. */
   const own = (it: Item | null) => it?.Type === 'Series' || (it?.Type === 'Season' && !!it.SeriesId);
 
-  async function load() {
+  async function load(again = false) {
     const mine = ++asked;
     const at = jf.revision;
     failed = false;
@@ -38,7 +46,7 @@
       place.busy(true);
     }
     try {
-      const answer = await ask(id);
+      const answer = await ask(id, again);
       if (gone || mine !== asked) return;
       kept.item = answer;
       kept.itemAt = at;
@@ -59,6 +67,8 @@
     const now = jf.revision;
     untrack(() => {
       if (!item || (kept.itemAt !== now && !own(item))) void load();
+      else if (fresh) void load(true);
+      fresh = false;
     });
   });
 
@@ -86,7 +96,7 @@
 {:else if failed}
   <fp-message kind="error" title={t('error.unreachable_title')} text={t('error.unreachable')}>
     <fp-row gap="s">
-      <fp-button icon="refresh" onpress={load}>{t('again')}</fp-button>
+      <fp-button icon="refresh" onpress={() => load()}>{t('again')}</fp-button>
       <fp-button kind="quiet" icon="back" onpress={nav.back}>{t('back')}</fp-button>
     </fp-row>
   </fp-message>

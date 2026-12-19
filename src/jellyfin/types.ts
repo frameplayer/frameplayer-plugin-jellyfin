@@ -87,6 +87,8 @@ export interface Item {
   EndDate?: string;
   Status?: string;
   PremiereDate?: string;
+  /** A person's: where they were born, as the first. */
+  ProductionLocations?: string[];
   RunTimeTicks?: number;
   /** "PG-13". */
   OfficialRating?: string;

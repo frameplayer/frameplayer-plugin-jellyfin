@@ -55,16 +55,17 @@ Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin pr
 Either way the player asks before it installs anything: choose **Install and switch on** (from 2.0.0-beta.107; in
 earlier builds a new plugin starts switched off, and its switch is in Settings → Plugins). Then press the plugin's
 button on the player's start screen and give your server's address. It needs Frame Player 2; pages look as above from
-2.0.0-beta.107 on, and are plainer in earlier builds.
+2.0.0-beta.110 on, and are plainer in earlier builds.
 
 ## What a viewer gets
 
 - **Sign in** with the server's address, then a user name and password or Quick Connect. The token is kept in the
   system's keychain; the password is never kept.
-- **Home**: Continue watching, Next up, the latest of each library. **Libraries**: each as a grid with sorting, a
-  genre, "unwatched" and "favorites", remembered per library. **Favorites**. **Search**, with people.
+- **Home**: Continue watching and Next up, then the libraries, each a way into a grid with sorting, a genre,
+  "unwatched" and "favorites", remembered per library, then the latest of each. **Favorites**. **Search**, with people.
 - **A title's page**: versions, soundtracks and subtitles to choose, Resume or From the beginning, mark as watched,
-  favorites, the cast (each a way to everything they are in), More like this. **A series**: the next episode, its
+  favorites, the cast (each a way to who they are, as the server knows them, and everything they are in), More like
+  this. **A series**: the next episode, its
   seasons and episodes. **Collections**.
 - **Playing**: the file as it is whenever the player decodes it (the player's own list of codecs is told to the
   server); a converted stream under the limit set in the plugin's settings. Subtitle files beside the film, chapters,

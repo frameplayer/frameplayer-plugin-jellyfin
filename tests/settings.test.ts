@@ -152,7 +152,7 @@ describe('the words', () => {
         await run.until(() => page.find('shelf', s['home.continue']));
         expect(page.find('shelf', s['home.latest'].replace('{name}', 'Movies'))).toBeTruthy();
         const tabs = page.find('tabs').props.choices.map((c: { label: string }) => c.label);
-        expect(tabs).toEqual([s['tab.home'], s['tab.libraries'], s['tab.favorites']]);
+        expect(tabs).toEqual([s['tab.home'], s['tab.favorites']]);
 
         await page.press('card', 'Charade');
         await run.until(() => page.find('button', s['play.play']));

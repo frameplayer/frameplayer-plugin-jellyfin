@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The first tab: what is under way, what is next, and the newest of each library.
+  // The first tab: what is under way, what is next, the libraries, and the newest of each library.
   import { app, t } from '@frameplayer/plugin';
+  import { untrack } from 'svelte';
   import { Kept } from '../components/BrowseKept.svelte';
   import type { Item } from '../jellyfin/types';
-  import { cardOf, seenOf } from '../lib/items';
+  import { cardOf, picture, seenOf } from '../lib/items';
   import { playerSince } from '../lib/util';
-  import { home } from '../state/library';
+  import { home, itemsAhead, libraries } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay } from '../state/playing';
   import { jf } from '../state/session.svelte';
@@ -15,12 +16,38 @@
   // svelte-ignore state_referenced_locally
   const kept = new Kept(memo, 'data', home);
   // svelte-ignore state_referenced_locally
-  kept.attach(place);
+  kept.attach(place, true, true);
   const data = $derived(kept.data);
+
+  // The way into the libraries, asked on its own and drawn as soon as the server names them: a slow "Continue
+  // watching" or "Latest" does not hold back the way to all films. The home page's own answer names them too.
+  let views = $state.raw<Item[] | null>(untrack(() => (memo.libraries as Item[] | undefined) ?? null));
+  $effect(() => {
+    if (views) return;
+    let gone = false;
+    libraries().then(
+      (found) => {
+        if (gone) return;
+        memo.libraries = found;
+        views = found;
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  });
+  const shelfOfLibraries = $derived(data?.libraries ?? views ?? []);
   const playsFromCard = playerSince(app.version, 104);
+  /** Nothing begun and nothing new: said under the libraries, which stay the way in. */
   const empty = $derived(!!data && !data.resume.length && !data.nextUp.length && !data.latest.length);
 
   $effect(() => place.title(jf.account?.serverName || t('section.library')));
+
+  // What its cards open, asked ahead: a title's page is drawn whole at once, not from the card while it waits.
+  $effect(() => {
+    if (data) void itemsAhead([...data.resume, ...data.nextUp, ...data.latest.flatMap((row) => row.items)].map((item) => item.Id));
+  });
 </script>
 
 <!-- A card of what goes on: it opens the title's page, and the button on its picture plays it. A player before
@@ -33,7 +60,7 @@
   {/if}
 {/snippet}
 
-{#if !data}
+{#if !data && !views}
   {#if kept.failed}
     <fp-message kind="error" title={t('error.unreachable_title')} text={t('error.unreachable')}>
       <fp-button icon="refresh" onpress={kept.load}>{t('again')}</fp-button>
@@ -41,35 +68,60 @@
   {:else}
     <fp-spinner label={t('loading')} />
   {/if}
-{:else if empty}
-  <fp-message icon="film" title={t('home.empty_title')} text={t('home.empty')} />
 {:else}
   <fp-stack gap="l">
-    {#if data.resume.length}
+    <!-- What is under way first: going on with it is what the page is opened for most often. -->
+    {#if data?.resume.length}
       <fp-shelf title={t('home.continue')} shape="wide">
         {#each data.resume as item (item.Id)}
           {@render going(item)}
         {/each}
       </fp-shelf>
     {/if}
-    {#if data.nextUp.length}
+    {#if data?.nextUp.length}
       <fp-shelf title={t('home.next_up')} shape="wide">
         {#each data.nextUp as item (item.Id)}
           {@render going(item)}
         {/each}
       </fp-shelf>
     {/if}
-    {#each data.latest as row (row.library.Id)}
-      {@const library = row.library}
-      <fp-shelf
-        title={t('home.latest', { name: library.Name ?? '' })}
-        more={t('all')}
-        onmore={() => nav.go({ kind: 'library', id: library.Id, name: library.Name ?? '', collectionType: library.CollectionType, newest: true })}
-      >
-        {#each row.items as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+    <!-- Then the way into each library: a film one is looking for is a press away, with no tab of its own. -->
+    {#if shelfOfLibraries.length}
+      <fp-shelf title={t('tab.libraries')} shape="wide">
+        {#each shelfOfLibraries as library (library.Id)}
+          <fp-card
+            id={library.Id}
+            title={library.Name ?? ''}
+            image={picture(jf.api!, library, true)}
+            onpress={() => nav.go({ kind: 'library', id: library.Id, name: library.Name ?? '', collectionType: library.CollectionType })}
+          />
         {/each}
       </fp-shelf>
-    {/each}
+    {/if}
+    {#if !data}
+      {#if kept.failed}
+        <fp-message kind="error" title={t('error.unreachable_title')} text={t('error.unreachable')}>
+          <fp-button icon="refresh" onpress={kept.load}>{t('again')}</fp-button>
+        </fp-message>
+      {:else}
+        <fp-spinner label={t('loading')} />
+      {/if}
+    {:else}
+      {#if empty}
+        <fp-message icon="film" title={t('home.empty_title')} text={t('home.empty')} />
+      {/if}
+      {#each data.latest as row (row.library.Id)}
+        {@const library = row.library}
+        <fp-shelf
+          title={t('home.latest', { name: library.Name ?? '' })}
+          more={t('all')}
+          onmore={() => nav.go({ kind: 'library', id: library.Id, name: library.Name ?? '', collectionType: library.CollectionType, newest: true })}
+        >
+          {#each row.items as item (item.Id)}
+            <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+          {/each}
+        </fp-shelf>
+      {/each}
+    {/if}
   </fp-stack>
 {/if}
