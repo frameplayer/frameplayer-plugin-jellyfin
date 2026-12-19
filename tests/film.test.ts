@@ -3,6 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { startPlugin } from '@frameplayer/plugin/test';
+import manifest from '../plugin.json';
 import { fakeJellyfin, ID, SERVER, SERVER_ID, type Fake } from './fake-jellyfin';
 
 type Run = Awaited<ReturnType<typeof startPlugin>>;
@@ -125,7 +126,8 @@ describe('a film that opens', () => {
       const url = new URL(film!.url!);
       expect(url.origin + url.pathname).toBe(`${SERVER}/Videos/${ID.charade}/stream.mkv`);
       expect(url.searchParams.get('static')).toBe('true');
-      const who = 'MediaBrowser Client="Frame Player", Device="Frame Player", DeviceId="device-1", Version="0.1.0", Token="token-1"';
+      // The plugin names itself by the version of its manifest.
+      const who = `MediaBrowser Client="Frame Player", Device="Frame Player", DeviceId="device-1", Version="${manifest.version}", Token="token-1"`;
       expect(film!.headers).toEqual({ Authorization: who });
       // Nothing the player is handed but the headers knows the token: not the film's address, not a subtitle's.
       const { headers: _, ...rest } = film!;
