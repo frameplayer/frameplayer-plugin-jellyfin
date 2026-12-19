@@ -335,9 +335,9 @@ describe('the pages after a film', () => {
       await run.playback({ type: 'stopped', key: ID.charade, source: SERVER_ID, position: 1050 });
       await run.until(() => page.find('button', s['play.resume'].replace('{time}', '17:30')));
       expect(page.find('button', s['play.restart'])).toBeTruthy();
-      // No bar: the button names the place, and words beside it what is left.
+      // No bar: the button names the place, and the facts what is left.
       expect(page.query('progress')).toBeNull();
-      expect(page.find('text', (x) => x.text === s['play.left'].replace('{time}', s['time.minutes'].replace('{m}', '53')))).toBeTruthy();
+      expect(page.find('detail', 'Charade').props.facts).toContainEqual({ text: s['play.left'].replace('{time}', s['time.minutes'].replace('{m}', '53')), tone: 'muted' });
     });
   });
 

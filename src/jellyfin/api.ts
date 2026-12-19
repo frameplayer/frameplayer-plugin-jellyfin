@@ -101,7 +101,9 @@ export function connect(account: Account, token: string | null) {
 
   // Servers before 10.9 have some things under the user's own path. Which way is the server's is read from its
   // version, never from a refusal: a film that is gone answers 404 on both.
-  const [major = 99, minor = 0] = String(account.version ?? '').split('.').map(Number);
+  // An unknown version is a new server: `''.split('.')` is `['']`, which made 0 of it, and the old paths.
+  const named = /^\d+\.\d+/.test(String(account.version ?? ''));
+  const [major, minor] = named ? String(account.version).split('.').map(Number) : [99, 0];
   const older = major < 10 || (major === 10 && minor < 9);
   function either<T>(method: string, path: string, legacy: string, params?: Record<string, QueryValue>): Promise<T> {
     const body = method === 'GET' || method === 'DELETE' ? undefined : {};
@@ -153,6 +155,8 @@ export function connect(account: Account, token: string | null) {
     // ---- One title ----
 
     item: (id: string) => either<Item>('GET', `/Items/${id}`, `/Items/${id}`, { fields: PAGE_FIELDS }),
+    /** A person, as the server knows them: who they are (`Overview`), born (`PremiereDate`) where (`ProductionLocations`). */
+    person: (id: string) => either<Item>('GET', `/Items/${id}`, `/Items/${id}`, { fields: 'Overview,ProductionLocations' }),
     seasons: (seriesId: string) => get<Items>(`/Shows/${seriesId}/Seasons`, { userId: uid(), enableUserData: true, fields: 'ChildCount' }),
     /** A season's episodes, or with no season every episode of the series, in its order. */
     episodes: (seriesId: string, seasonId?: string, fields = 'Overview,MediaStreams,CommunityRating') =>

@@ -1,11 +1,11 @@
 <script lang="ts">
-  // The first tab: what is under way, what is next, and the newest of each library.
+  // The first tab: the libraries, what is under way, what is next, and the newest of each library.
   import { app, t } from '@frameplayer/plugin';
   import { Kept } from '../components/BrowseKept.svelte';
   import type { Item } from '../jellyfin/types';
-  import { cardOf, seenOf } from '../lib/items';
+  import { cardOf, picture, seenOf } from '../lib/items';
   import { playerSince } from '../lib/util';
-  import { home } from '../state/library';
+  import { home, itemsAhead } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay } from '../state/playing';
   import { jf } from '../state/session.svelte';
@@ -15,12 +15,18 @@
   // svelte-ignore state_referenced_locally
   const kept = new Kept(memo, 'data', home);
   // svelte-ignore state_referenced_locally
-  kept.attach(place);
+  kept.attach(place, true, true);
   const data = $derived(kept.data);
   const playsFromCard = playerSince(app.version, 104);
+  /** Nothing begun and nothing new: said under the libraries, which stay the way in. */
   const empty = $derived(!!data && !data.resume.length && !data.nextUp.length && !data.latest.length);
 
   $effect(() => place.title(jf.account?.serverName || t('section.library')));
+
+  // What its cards open, asked ahead: a title's page is drawn whole at once, not from the card while it waits.
+  $effect(() => {
+    if (data) void itemsAhead([...data.resume, ...data.nextUp, ...data.latest.flatMap((row) => row.items)].map((item) => item.Id));
+  });
 </script>
 
 <!-- A card of what goes on: it opens the title's page, and the button on its picture plays it. A player before
@@ -41,10 +47,25 @@
   {:else}
     <fp-spinner label={t('loading')} />
   {/if}
-{:else if empty}
-  <fp-message icon="film" title={t('home.empty_title')} text={t('home.empty')} />
 {:else}
   <fp-stack gap="l">
+    <!-- The way into each library at the top, as the server's own web client has it: a film one is looking for is a
+         press away, without the "Libraries" tab. -->
+    {#if data.libraries.length}
+      <fp-shelf title={t('tab.libraries')} shape="wide">
+        {#each data.libraries as library (library.Id)}
+          <fp-card
+            id={library.Id}
+            title={library.Name ?? ''}
+            image={picture(jf.api!, library, true)}
+            onpress={() => nav.go({ kind: 'library', id: library.Id, name: library.Name ?? '', collectionType: library.CollectionType })}
+          />
+        {/each}
+      </fp-shelf>
+    {/if}
+    {#if empty}
+      <fp-message icon="film" title={t('home.empty_title')} text={t('home.empty')} />
+    {/if}
     {#if data.resume.length}
       <fp-shelf title={t('home.continue')} shape="wide">
         {#each data.resume as item (item.Id)}

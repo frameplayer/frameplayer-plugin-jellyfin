@@ -35,9 +35,10 @@ async function titlePage(run: Run, name: string): Promise<Surface> {
 }
 
 /** Presses a button once it is free, and gives the film the player was handed for it. */
+/** Presses a button by its words, or by its name for a screen reader when it is an icon alone. */
 async function press(run: Run, page: Surface, label: string) {
   const before = run.opened.length;
-  await page.press(await run.until(() => page.find('button', (b) => b.text === label && b.props.busy !== true)));
+  await page.press(await run.until(() => page.find('button', (b) => (b.text === label || b.props.label === label) && b.props.busy !== true)));
   return run.until(() => run.opened[before]);
 }
 
@@ -205,19 +206,36 @@ describe('a film', () => {
       expect(page.query('progress')).toBeNull();
       expect(page.find('button', (b) => b.props.kind === 'primary').props.progress).toBeCloseTo(600 / 5520, 5);
       const left = s['time.hours_minutes'].replace('{h}', '1').replace('{m}', '22');
-      expect(page.find('text', (x) => x.text === s['play.left'].replace('{time}', left))).toBeTruthy();
+      // What is left stands with the facts, beside how long it is: the row of buttons keeps to one line.
+      expect(detail.props.facts).toContainEqual({ text: s['play.left'].replace('{time}', left), tone: 'muted' });
       const resume = s['play.resume'].replace('{time}', '10:00');
 
       const resumed = await press(run, page, resume);
       expect(resumed.resume).toEqual({ position: 600, updatedAt: Date.parse(fake.mark(ID.friday).LastPlayedDate!) });
       expect(resumed.startAt).toBeUndefined();
 
+      // Starting over is an icon of its own drawing, named for a screen reader: not the player's loop (`repeat`).
+      const over = page.find('button', (b) => b.props.label === s['play.restart']);
+      expect(over.text).toBe('');
+      expect(over.props.glyph).toStartWith('M');
       const restarted = await press(run, page, s['play.restart']);
       expect(restarted.startAt).toBe(0);
       expect(restarted.resume).toBeUndefined();
       // Where to begin is the player's: the server is asked for the film from its start either way.
       expect(infos(fake).map((r) => r.body.StartTimeTicks)).toEqual([0, 0]);
     });
+  });
+
+  test('a film the server no longer has, or does not let this account play, is said so', async () => {
+    for (const [status, key] of [[404, 'error.gone'], [403, 'error.forbidden']] as const) {
+      const fake = fakeJellyfin();
+      await watch(viewer(fake), async (run) => {
+        const page = await titlePage(run, 'Charade');
+        fake.fail(status, /PlaybackInfo$/);
+        await page.press(page.find('button', run.strings['play.play']));
+        await run.until(() => run.toasts.includes(run.strings[key]));
+      });
+    }
   });
 
   test('the marks stand at the end of the title\'s line, and a press changes what the server keeps', async () => {

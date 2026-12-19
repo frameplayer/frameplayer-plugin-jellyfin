@@ -80,6 +80,18 @@ describe('the server address', () => {
     });
   });
 
+  test('a name nothing answers for, and what the player takes for no address, are said as they are', async () => {
+    for (const [why, key] of [['requestOrigin: nas.example.com was not found', 'error.no_name'], ['requestOrigin: not an http or https address', 'error.address']] as const) {
+      const refuse = () => {
+        throw new Error(why);
+      };
+      await watch({ requestOrigin: refuse }, async (run) => {
+        const page = await typeAddress(run, 'nas.example.com');
+        await run.until(() => addressField(page).props.error === run.strings[key]);
+      });
+    }
+  });
+
   test('what is no address is said so under the field, and the player is not asked', async () => {
     await watch({ requestOrigin: () => true }, async (run) => {
       const page = await typeAddress(run, 'ftp://nowhere');

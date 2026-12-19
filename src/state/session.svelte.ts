@@ -134,9 +134,11 @@ class Session {
       yes = await requestOrigin(server);
     } catch (e) {
       await storage.remove('asked');
-      log.warn('address:', String((e as Error)?.message ?? e));
-      // A name only the home network answers for (`nas`, `media.local`): the player cannot let a plugin reach it.
-      throw new Error(t('error.digits'));
+      const why = String((e as Error)?.message ?? e);
+      log.warn('address:', why);
+      // The player says why. A name only the home network answers for (`nas`, `media.local`) it does not let a plugin
+      // reach; a name nothing answers for is another mistake, and so is what is no address.
+      throw new Error(/home network/i.test(why) ? t('error.digits') : /not found/i.test(why) ? t('error.no_name') : t('error.address'));
     }
     if (!yes) {
       await storage.remove('asked');

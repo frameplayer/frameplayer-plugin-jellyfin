@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from 'svelte';
   import type { Item } from '../jellyfin/types';
   import { isPlayable } from '../lib/items';
-  import { item as ask } from '../state/library';
+  import { item as ask, itemNow } from '../state/library';
   import type { PageProps, Seen } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
   import CollectionPage from './CollectionPage.svelte';
@@ -16,7 +16,12 @@
   // The page's keep is one object for as long as the page is shown.
   const kept = untrack(() => memo);
 
-  // Kept in the memo, so that coming back to the page draws it at once.
+  // Kept in the memo, so that coming back to the page draws it at once; or asked ahead by the page its card was on.
+  const ahead = untrack(() => (kept.item ? null : itemNow(id)));
+  if (ahead) {
+    kept.item = ahead;
+    kept.itemAt = jf.revision;
+  }
   let item = $state.raw<Item | null>(kept.item ?? null);
   let failed = $state(false);
   let waiting = false;

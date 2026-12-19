@@ -8,6 +8,16 @@ export const SERVER_NAME = 'Attic';
 export const SERVER_VERSION = '10.10.3';
 export const DEVICE_ID = 'device-1';
 export const USER = { id: 'user-1', name: 'demo', password: 'open-sesame' } as const;
+
+/** What the server knows of a person of the casts beside their name, as its web client shows on their page. */
+export const PEOPLE: Record<string, { Overview: string; PremiereDate: string; EndDate?: string; ProductionLocations: string[] }> = {
+  keaton: {
+    Overview: 'An actor and director of silent comedies, known for his deadpan face.',
+    PremiereDate: '1895-10-04T00:00:00.0000000Z',
+    EndDate: '1966-02-01T00:00:00.0000000Z',
+    ProductionLocations: ['Piqua, Kansas, USA'],
+  },
+};
 export const TICKS = 10_000_000;
 
 /** The library's ids, by what they are. */
@@ -546,7 +556,14 @@ export function fakeJellyfin(options: { films?: number; quickConnect?: boolean; 
       const alike = entries.filter((e) => e.Id !== entry.Id && e.Type === entry.Type && e.Genres?.some((g) => entry.Genres?.includes(g)));
       return { Items: alike.slice(0, Number(q('limit') ?? 12)).map((e) => dto(e)), TotalRecordCount: alike.length, StartIndex: 0 };
     }],
-    ['GET', /^\/Items\/([^/]+)$/, (_, at) => (byId.has(at[1]) ? dto(byId.get(at[1])!, true) : 404)],
+    ['GET', /^\/Items\/([^/]+)$/, (_, at) => {
+      if (byId.has(at[1])) return dto(byId.get(at[1])!, true);
+      // A person of the casts, as the server answers for one: who they are beside their name.
+      const one = entries.flatMap((e) => e.people ?? []).find((p) => p.Id === at[1]);
+      if (!one) return 404;
+      const portrait = one.PrimaryImageTag ? { Primary: one.PrimaryImageTag } : {};
+      return { Name: one.Name, ServerId: SERVER_ID, Id: one.Id, Type: 'Person', ImageTags: portrait, BackdropImageTags: [], ...PEOPLE[one.Id] };
+    }],
     ['GET', /^\/Shows\/([^/]+)\/Seasons$/, (_, at) => {
       if (!byId.has(at[1])) return 404;
       const seasons = kids(at[1]).filter((e) => e.Type === 'Season').sort((a, b) => a.IndexNumber! - b.IndexNumber!);
@@ -694,5 +711,10 @@ export function fakeJellyfin(options: { films?: number; quickConnect?: boolean; 
     slow: (only: RegExp, ms: number) => void slowed.push({ only, ms }),
     /** Items the server has no stream of for this player: `PlaybackInfo` answers with no source. */
     noStream,
+    /** The picture of an item's first version, as a newer file of it has: `setPicture(id, 3840, 2160)`. */
+    setPicture(id: string, width: number, height: number): void {
+      const video = byId.get(id)?.sources?.[0]?.MediaStreams.find((s) => s.Type === 'Video');
+      if (video) Object.assign(video, { Width: width, Height: height });
+    },
   };
 }

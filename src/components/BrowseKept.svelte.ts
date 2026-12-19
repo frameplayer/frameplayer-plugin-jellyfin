@@ -25,11 +25,18 @@ export class Kept<T> {
     this.data = memo[key] ?? null;
   }
 
-  load = async (): Promise<void> => {
+  load = (): Promise<void> => this.#run(false);
+
+  /** Asked again without a sign of it: what is shown stays, and the answer takes its place when it comes. */
+  refresh = (): Promise<void> => this.#run(true);
+
+  #run = async (quiet: boolean): Promise<void> => {
     const mine = ++this.#asked;
     const revision = jf.revision;
-    this.loading = true;
-    this.failed = false;
+    if (!quiet) {
+      this.loading = true;
+      this.failed = false;
+    }
     try {
       const answer = await this.#ask();
       // Kept even when the page is gone by now: it is what the viewer comes back to.
@@ -37,7 +44,7 @@ export class Kept<T> {
       this.#memo[`${this.#key}:revision`] = revision;
       if (mine === this.#asked) this.data = answer;
     } catch {
-      if (mine === this.#asked) this.failed = true;
+      if (mine === this.#asked && !quiet) this.failed = true;
     } finally {
       if (mine === this.#asked) this.loading = false;
     }
@@ -45,13 +52,17 @@ export class Kept<T> {
 
   /**
    * Call as the page is set up: asks when nothing is kept, shows the place busy meanwhile, and with `follow` asks
-   * again whenever `jf.revision` has moved since the answer.
+   * again whenever `jf.revision` has moved since the answer. With `again` a page drawn from what was kept is asked
+   * again quietly as well: what changed on the server meanwhile (another device's progress, a new film) comes in.
    */
-  attach(place: PageProps['place'], follow = true): void {
+  attach(place: PageProps['place'], follow = true, again = false): void {
+    let first = true;
     $effect(() => {
       if (follow) void jf.revision;
       untrack(() => {
         if (this.data === null || (follow && this.#memo[`${this.#key}:revision`] !== jf.revision)) void this.load();
+        else if (again && first) void this.refresh();
+        first = false;
       });
     });
     $effect(() => {

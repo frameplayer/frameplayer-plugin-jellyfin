@@ -164,7 +164,8 @@ live('the pages of a title', () => {
       await server(`/UserItems/${movie.Id}/UserData?userId=${userId}`, { method: 'POST', body: JSON.stringify({ PlaybackPositionTicks: 125 * 10_000_000, Played: false }) });
       const page = await pageOf(movie);
       expect(page.query('progress')).toBeNull();
-      expect(page.all('text').some((x: any) => x.text.includes(run.strings['play.left'].split('{time}')[0].trim() || run.strings['play.left'].split('{time}')[1].trim()))).toBe(true);
+      const leftWords = run.strings['play.left'].split('{time}')[0].trim() || run.strings['play.left'].split('{time}')[1].trim();
+      expect(page.find('detail').props.facts.some((f: any) => typeof f === 'object' && f.text.includes(leftWords))).toBe(true);
       const resume = page.find('button', (b: any) => b.props.kind === 'primary');
       expect(resume.text).toBe(run.strings['play.resume'].replace('{time}', '2:05'));
       await page.press('button', run.strings['play.restart']);

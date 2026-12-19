@@ -158,12 +158,10 @@ export function quality(streams: readonly MediaStream[] | undefined): string[] {
   return out;
 }
 
-/** The facts under a card's name that the corner and the tick do not say: a picture better than Full HD. */
-function marksOf(item: Item): Mark[] | undefined {
-  const marks = quality(item.MediaStreams ?? item.MediaSources?.[0]?.MediaStreams)
-    .filter((q) => q === '4K' || q === 'HDR' || q === 'DV')
-    .map((text): Mark => ({ text, tone: 'accent' }));
-  return marks.length ? marks : undefined;
+/** A picture better than Full HD, in the few letters a badge over the picture's corner has room for: `4K`, `4K HDR`. */
+function betterPicture(item: Item): string | undefined {
+  const better = quality(item.MediaStreams ?? item.MediaSources?.[0]?.MediaStreams).filter((q) => q === '4K' || q === 'HDR' || q === 'DV');
+  return better.length ? better.join(' ') : undefined;
 }
 
 /** What an `fp-card` is given for an item. */
@@ -177,11 +175,11 @@ export function cardOf(api: Api, item: Item, shape: CardShape = 'poster'): CardP
     image: shape === 'continued' ? thumb(api, item) : picture(api, item, shape === 'wide'),
     progress: progress(item),
     watched: item.UserData?.Played === true || undefined,
-    // A series' or a collection's unwatched ones, counted.
-    badge: (item.Type === 'Series' || item.Type === 'BoxSet') && unwatched > 0 ? String(unwatched) : undefined,
+    // A series' or a collection's unwatched ones, counted; a film's picture when it is better than Full HD, over
+    // the picture's other corner as the rating is over its own, rather than a coloured word before the year.
+    badge: (item.Type === 'Series' || item.Type === 'BoxSet') && unwatched > 0 ? String(unwatched) : betterPicture(item),
     corner: rated ? rating.toFixed(1) : undefined,
     cornertone: rated ? ratingTone(rating) : undefined,
-    marks: marksOf(item),
   };
 }
 
@@ -212,6 +210,9 @@ export function facts(item: Item): Fact[] {
   if (genres.length) out.push(genres.join(t('list.separator')));
   const length = runtime(item.RunTimeTicks);
   if (length) out.push(length);
+  // How much is left, beside how long it is: the row of buttons under the description keeps to one line.
+  const left = remaining(item);
+  if (length && left) out.push(marks ? { text: t('play.left', { time: left }), tone: 'muted' } : t('play.left', { time: left }));
   if (item.OfficialRating) out.push(item.OfficialRating);
   if (typeof item.CommunityRating === 'number' && item.CommunityRating > 0) {
     const rating = item.CommunityRating.toFixed(1);

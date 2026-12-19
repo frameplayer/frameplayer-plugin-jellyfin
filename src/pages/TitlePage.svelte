@@ -9,7 +9,7 @@
   import TitleSimilar from '../components/TitleSimilar.svelte';
   import type { Item } from '../jellyfin/types';
   import { tracksOf } from '../lib/film';
-  import { backdrop, facts, overview, pageName, picture, remaining, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
+  import { backdrop, facts, overview, pageName, picture, secondName, sourceName, stoppedAt, streamName } from '../lib/items';
   import { clock, toSeconds } from '../lib/util';
   import type { PageProps } from '../state/nav.svelte';
   import { playOrSay, type Choice } from '../state/playing';
@@ -65,6 +65,9 @@
     return at > 0 && length > 0 ? Math.min(1, at / length) : undefined;
   });
   const marks = new Marks(() => item);
+  /// Starting over, drawn: round back to the beginning, against the clock, and play. Not the player's `repeat`, which
+  /// is its loop; as an icon the button leaves the row room for the soundtrack and the subtitles beside it.
+  const RESTART = 'M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4.5 4.2v4.2h4.2M10.4 8.9v6.2l4.9-3.1z';
   let busy = $state<'' | 'play' | 'restart'>('');
   async function start(what: 'play' | 'restart') {
     if (busy) return;
@@ -142,7 +145,7 @@
       <fp-button kind="primary" icon="play" progress={part} busy={busy === 'play'} onpress={() => start('play')}>
         {t('play.resume', { time: clock(at) })}
       </fp-button>
-      <fp-button busy={busy === 'restart'} onpress={() => start('restart')}>{t('play.restart')}</fp-button>
+      <fp-button glyph={RESTART} label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
     {:else}
       <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
     {/if}
@@ -153,9 +156,6 @@
     {/if}
     {#if item.Type === 'Episode' && item.SeriesId}
       <fp-button kind="quiet" icon="tv" onpress={() => nav.go({ kind: 'item', id: item.SeriesId!, seen: { title: pageName(item), image: picture(api, item) } })}>{t('title.series')}</fp-button>
-    {/if}
-    {#if remaining(item)}
-      <fp-text tone="muted">{t('play.left', { time: remaining(item) })}</fp-text>
     {/if}
   </fp-row>
 

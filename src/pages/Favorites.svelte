@@ -12,7 +12,7 @@
   // svelte-ignore state_referenced_locally
   const kept = new Kept(memo, 'data', favorites);
   // svelte-ignore state_referenced_locally
-  kept.attach(place);
+  kept.attach(place, true, true);
   const data = $derived(kept.data);
   const empty = $derived(!!data && !data.movies.length && !data.series.length && !data.episodes.length);
 

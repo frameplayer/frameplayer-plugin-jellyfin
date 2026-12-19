@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { startPlugin } from '@frameplayer/plugin/test';
-import { fakeJellyfin, ID, SERVER_ID, SERVER_NAME, TICKS, USER, type Fake } from './fake-jellyfin';
+import { fakeJellyfin, ID, PEOPLE, SERVER_ID, SERVER_NAME, TICKS, USER, type Fake } from './fake-jellyfin';
 
 type Run = Awaited<ReturnType<typeof startPlugin>>;
 type Surface = Awaited<ReturnType<Run['mount']>>;
@@ -46,7 +46,8 @@ describe('the first page', () => {
       const page = await run.mount();
       await run.until(() => page.find('shelf'));
       const latest = (name: string) => s['home.latest'].replace('{name}', name);
-      const shelves = [s['home.continue'], s['home.next_up'], latest('Movies'), latest('Shows'), latest('Clips')];
+      // The libraries first, as the server's web client has them.
+      const shelves = [s['tab.libraries'], s['home.continue'], s['home.next_up'], latest('Movies'), latest('Shows'), latest('Clips')];
       expect(page.all('shelf').map((shelf) => shelf.props.title)).toEqual(shelves);
       expect(page.title).toBe(SERVER_NAME);
       expect(page.find('tabs').props.value).toBe('home');
@@ -176,7 +177,7 @@ describe('the first page', () => {
       const s = run.strings;
       const page = await run.mount();
       await run.until(() => page.find('shelf', s['home.continue']));
-      expect(page.all('shelf').length).toBe(5);
+      expect(page.all('shelf').length).toBe(6);
       expect(fake.sent('GET', `/Users/${USER.id}/Views`).length).toBe(1);
       expect(fake.sent('GET', `/Users/${USER.id}/Items/Resume`).length).toBe(1);
 
@@ -188,14 +189,61 @@ describe('the first page', () => {
     });
   });
 
-  test('a server with nothing begun and nothing new says so instead of empty shelves', async () => {
+  test('a film better than Full HD says so over its picture\'s corner, not as a word before its year', async () => {
+    const fake = fakeJellyfin();
+    fake.setPicture(ID.charade, 3840, 2160);
+    await watch(viewer(fake), async (run) => {
+      const page = await run.mount();
+      const latest = run.strings['home.latest'].replace('{name}', 'Movies');
+      const charade = await run.until(() => cardsIn(page.find('shelf', latest)).find((c) => c.props.title === 'Charade'));
+      expect(charade.props.badge).toBe('4K');
+      expect(charade.props.marks).toBeUndefined();
+      // One in Full HD has nothing there.
+      expect(cardsIn(page.find('shelf', latest)).find((c) => c.props.title === 'The General')!.props.badge).toBeUndefined();
+    });
+  });
+
+  test('the home asks ahead what its cards open, and is asked again quietly when the viewer comes back', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      const s = run.strings;
+      const page = await run.mount();
+      const friday = `/Items/${ID.friday}`;
+      await run.until(() => fake.sent('GET', friday).length === 1);
+      await page.press(cardsIn(page.find('shelf', s['home.continue']))[0]);
+      // Drawn whole from what was asked ahead, not from the card while the server is asked.
+      await run.until(() => page.find('detail', 'His Girl Friday').props.facts);
+      expect(fake.sent('GET', friday).length).toBe(1);
+
+      const resumes = fake.sent('GET', '/UserItems/Resume').length;
+      await page.fire('detail', 'back');
+      await run.until(() => page.find('shelf', s['home.continue']));
+      // What the server has now comes in under what was kept: no spinner, no empty page in between.
+      await run.until(() => fake.sent('GET', '/UserItems/Resume').length === resumes + 1);
+      expect(page.query('spinner')).toBeNull();
+    });
+  });
+
+  test('a server whose version was not kept is taken for a new one', async () => {
+    const fake = fakeJellyfin();
+    const options = viewer(fake);
+    delete ((options.storage as Record<string, Record<string, unknown>>).account).version;
+    await watch(options, async (run) => {
+      const page = await run.mount();
+      await run.until(() => page.find('shelf', run.strings['home.continue']));
+      expect(fake.sent('GET', '/UserItems/Resume').length).toBe(1);
+      expect(fake.sent('GET', `/Users/${USER.id}/Items/Resume`).length).toBe(0);
+    });
+  });
+
+  test('a server with nothing begun and nothing new says so under its libraries instead of empty shelves', async () => {
     const fake = fakeJellyfin();
     fake.setMark(ID.friday, { PlaybackPositionTicks: 0 });
     for (const library of [ID.movies, ID.shows, ID.clips]) fake.setPlayed(library, true);
     await watch(viewer(fake), async (run) => {
       const page = await run.mount();
       await run.until(() => page.find('message', run.strings['home.empty_title']));
-      expect(page.query('shelf')).toBeNull();
+      expect(page.all('shelf').map((shelf) => shelf.props.title)).toEqual([run.strings['tab.libraries']]);
     });
   });
 });
@@ -508,6 +556,13 @@ describe('the search, the favourites, a person', () => {
       await page.press(cardsIn(cast)[0]);
       await run.until(() => page.find('detail', 'Buster Keaton') && page.find('card'));
       expect(page.title).toBe(s['section.library']);
+      // Who they are, as the server's web client shows: born, where, died, and a few words, with their portrait.
+      const day = (iso: string) => new Date(iso).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' });
+      const who = PEOPLE[ID.keaton];
+      const person = page.find('detail', 'Buster Keaton');
+      expect(person.props.text).toBe(who.Overview);
+      expect(person.props.facts).toEqual([s['person.born'].replace('{date}', day(who.PremiereDate)), 'Piqua, Kansas, USA', s['person.died'].replace('{date}', day(who.EndDate!))]);
+      expect(person.props.image).toContain('portrait-keaton');
       expect(titles(page.find('grid', 'Buster Keaton'))).toEqual(['The General']);
       expect(lists(fake).at(-1)!.query).toMatchObject({ personIds: ID.keaton, limit: '100' });
       await page.fire('detail', 'back');
@@ -526,6 +581,9 @@ describe('the search, the favourites, a person', () => {
       fake.mend();
       await page.press('button', run.strings.again);
       await run.until(() => page.find('card', 'The Gold Rush'));
+      // The server knows nothing more of them: their name over what they are in, as before.
+      expect(page.find('detail', 'Charlie Chaplin').props.text).toBeUndefined();
+      expect(page.find('detail', 'Charlie Chaplin').props.facts).toBeUndefined();
     });
   });
 

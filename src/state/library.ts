@@ -83,8 +83,59 @@ export function genres(parentId: string): Promise<string[]> {
 }
 
 /** One item with everything a title's page shows: people, versions, chapters. */
+/**
+ * Items asked for, by id, for the account and the revision they were asked at: a page opened from a card the home
+ * asked ahead (`itemsAhead`) is drawn at once. A revision is what the server knows of the viewer moving (a film
+ * ended, a mark set), so what is kept is never older than the viewer's own last change.
+ */
+const asked = new Map<string, { item: Promise<Item>; value?: Item }>();
+let askedOf = '';
+const ITEMS_AHEAD = 40;
+const ITEMS_AT_ONCE = 3;
+const KEPT_ITEMS = 200;
+
+function keptItems() {
+  const of = `${jf.account?.serverId}|${jf.account?.userId}|${jf.revision}`;
+  if (of !== askedOf) {
+    asked.clear();
+    askedOf = of;
+  }
+  return asked;
+}
+
 export function item(id: string): Promise<Item> {
-  return jf.ask((api) => api.item(id));
+  const kept = keptItems();
+  const had = kept.get(id);
+  if (had) return had.item;
+  const entry: { item: Promise<Item>; value?: Item } = { item: jf.ask((api) => api.item(id)) };
+  entry.item.then(
+    (value) => (entry.value = value),
+    () => kept.get(id) === entry && kept.delete(id),
+  );
+  if (kept.size >= KEPT_ITEMS) kept.delete(kept.keys().next().value!);
+  kept.set(id, entry);
+  return entry.item;
+}
+
+/** An item already answered, for a page to draw at once; null when it is still to be asked. */
+export function itemNow(id: string): Item | null {
+  return keptItems().get(id)?.value ?? null;
+}
+
+/** The items of the cards a page shows, asked a few at a time, so that the page each opens is drawn at once. */
+export async function itemsAhead(ids: readonly string[]): Promise<void> {
+  const kept = keptItems();
+  const wanted = [...new Set(ids)].filter((id) => id && !kept.has(id)).slice(0, ITEMS_AHEAD);
+  let next = 0;
+  const one = async () => {
+    while (next < wanted.length) await item(wanted[next++]).catch(() => {});
+  };
+  await Promise.all(Array.from({ length: ITEMS_AT_ONCE }, one));
+}
+
+/** Who a person is, as the server knows them. */
+export function person(id: string): Promise<Item> {
+  return jf.ask((api) => api.person(id));
 }
 
 export interface SeriesPage {
