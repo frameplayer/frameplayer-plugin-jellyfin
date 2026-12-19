@@ -18,7 +18,7 @@
   // The session says the same reason as the one it throws: under the field it is said once.
   const problem = $derived(jf.problem && jf.problem !== addressError && jf.problem !== error ? jf.problem : '');
 
-  $effect(() => place.title(t('manifest.name')));
+  $effect(() => place.title(t('section.library')));
 
   async function connect({ values }: { values: Record<string, string | boolean> }) {
     addressError = '';

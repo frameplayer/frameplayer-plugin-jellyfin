@@ -1,7 +1,18 @@
-# Jellyfin for Frame Player 2
+# Jellyfin Client for Frame Player 2
 
 A plugin for [Frame Player 2](https://frameplayer.app): your own Jellyfin server inside the player, with no browser in
-between. Made with `@frameplayer/plugin`; not affiliated with the Jellyfin project.
+between. Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin project, nor endorsed by it.
+
+![A film's page: its picture, ratings, description, Play and the choice of soundtrack and subtitles](docs/title.png)
+
+![A library as a grid, with sorting, a genre, "unwatched" and "favorites"](docs/library.png)
+
+## Installing
+
+Take `frameplayer.jellyfin-<version>.fpplugin` from [the latest release](../../releases/latest) and open it (or drop it on the
+player, or Settings → Plugins → Install a plugin), switch the plugin on, then press its button on the player's start
+screen and give your server's address. It needs Frame Player 2; pages look as above from 2.0.0-beta.104 on, and are
+plainer in earlier builds.
 
 ## What a viewer gets
 
@@ -65,3 +76,8 @@ made for it.
 | `tests/` | `*.test.ts` against the pretend server, `*.live.test.ts` against a real one |
 
 The documentation of the kit: https://frameplayer.app/plugins/docs
+
+## Licence
+
+[MIT](LICENSE). The pictures above show a library of test files named after public-domain films; their posters and
+descriptions come from the server's own metadata providers.

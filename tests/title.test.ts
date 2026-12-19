@@ -55,11 +55,11 @@ describe('a film', () => {
       expect(first.props).toMatchObject({ title: 'Charade', image: card.props.image, back: run.strings.back });
       expect(first.props.facts).toBeUndefined();
       expect(first.kids.map((k) => k.tag)).toEqual(['fp-spinner']);
-      expect(page.title).toBe(run.strings['manifest.name']);
+      expect(page.title).toBe(run.strings['section.library']);
 
       await run.until(() => page.find('detail', 'Charade').props.facts);
       expect(page.query('spinner', run.strings.loading)).toBeNull();
-      expect(page.title).toBe(run.strings['manifest.name']);
+      expect(page.title).toBe(run.strings['section.library']);
     });
   });
 

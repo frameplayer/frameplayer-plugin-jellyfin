@@ -34,7 +34,7 @@
   "settings.quality_6": "6 Mbit/s (720p)",
   "settings.quality_3": "3 Mbit/s (720p)",
   "settings.quality_1_5": "1.5 Mbit/s (480p)",
-  "manifest.name": "Jellyfin",
+  "manifest.name": "Jellyfin Client",
   "manifest.description": "Browse and play your own Jellyfin server, with what you watch kept in step. Not affiliated with the Jellyfin project.",
   "section.library": "Jellyfin",
   "why.net": "To reach the Jellyfin server you give the address of.",

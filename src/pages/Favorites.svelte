@@ -16,7 +16,7 @@
   const data = $derived(kept.data);
   const empty = $derived(!!data && !data.movies.length && !data.series.length && !data.episodes.length);
 
-  $effect(() => place.title(jf.account?.serverName || t('manifest.name')));
+  $effect(() => place.title(jf.account?.serverName || t('section.library')));
 </script>
 
 {#if !data}

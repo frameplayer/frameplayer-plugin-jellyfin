@@ -13,7 +13,7 @@
 
   const address = $derived(jf.account?.server ?? '');
 
-  $effect(() => place.title(t('manifest.name')));
+  $effect(() => place.title(t('section.library')));
 
   async function allow() {
     error = '';

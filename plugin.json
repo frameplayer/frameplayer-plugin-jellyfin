@@ -1,6 +1,6 @@
 {
   "id": "frameplayer.jellyfin",
-  "name": "Jellyfin",
+  "name": "Jellyfin Client",
   "version": "0.1.0",
   "author": "Frame Player",
   "description": "Browse and play your own Jellyfin server, with what you watch kept in step. Not affiliated with the Jellyfin project.",

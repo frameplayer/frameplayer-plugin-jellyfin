@@ -16,7 +16,7 @@
   kept.attach(place, false);
   const items = $derived(kept.data);
 
-  $effect(() => place.title(jf.account?.serverName || t('manifest.name')));
+  $effect(() => place.title(jf.account?.serverName || t('section.library')));
 </script>
 
 {#if !items}

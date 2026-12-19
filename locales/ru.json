@@ -34,7 +34,7 @@
   "settings.quality_6": "6 Мбит/с (720p)",
   "settings.quality_3": "3 Мбит/с (720p)",
   "settings.quality_1_5": "1,5 Мбит/с (480p)",
-  "manifest.name": "Jellyfin",
+  "manifest.name": "Клиент Jellyfin",
   "manifest.description": "Библиотека вашего сервера Jellyfin в плеере, с общим прогрессом просмотра. Не связан с проектом Jellyfin.",
   "section.library": "Jellyfin",
   "why.net": "Чтобы обращаться к серверу Jellyfin, адрес которого вы укажете.",

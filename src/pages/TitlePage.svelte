@@ -77,7 +77,7 @@
   }
 
   // The page's own name stands on the page; over it, whose page this is.
-  $effect(() => place.title(t('manifest.name')));
+  $effect(() => place.title(t('section.library')));
 </script>
 
 {#snippet tracksOfIt(compact: boolean)}

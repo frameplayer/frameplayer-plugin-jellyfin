@@ -34,7 +34,7 @@
   "settings.quality_6": "6 Mbps（720p）",
   "settings.quality_3": "3 Mbps（720p）",
   "settings.quality_1_5": "1.5 Mbps（480p）",
-  "manifest.name": "Jellyfin",
+  "manifest.name": "Jellyfin 客户端",
   "manifest.description": "在播放器中浏览并播放你自己的 Jellyfin 服务器，观看进度保持同步。与 Jellyfin 项目无关联。",
   "section.library": "Jellyfin",
   "why.net": "用于访问你填写地址的 Jellyfin 服务器。",

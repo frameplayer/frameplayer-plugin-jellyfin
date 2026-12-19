@@ -20,7 +20,7 @@
   const playsFromCard = playerSince(app.version, 104);
   const empty = $derived(!!data && !data.resume.length && !data.nextUp.length && !data.latest.length);
 
-  $effect(() => place.title(jf.account?.serverName || t('manifest.name')));
+  $effect(() => place.title(jf.account?.serverName || t('section.library')));
 </script>
 
 <!-- A card of what goes on: it opens the title's page, and the button on its picture plays it. A player before
