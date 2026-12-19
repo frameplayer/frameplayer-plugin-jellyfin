@@ -9,10 +9,20 @@ between. Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Je
 
 ## Installing
 
-Take `frameplayer.jellyfin-<version>.fpplugin` from [the latest release](../../releases/latest) and open it (or drop it on the
-player, or Settings → Plugins → Install a plugin), switch the plugin on, then press its button on the player's start
-screen and give your server's address. It needs Frame Player 2; pages look as above from 2.0.0-beta.104 on, and are
-plainer in earlier builds.
+- **From the catalog:** open [the plugin's page](https://frameplayer.app/plugins/frameplayer.jellyfin) and press
+  **Install in Frame Player**. The same thing as an address, to paste into a browser's address bar (GitHub does not
+  make such links clickable):
+
+  ```
+  frameplayer2://plugin/install?catalog=frameplayer.jellyfin
+  ```
+
+- **From a file:** take `frameplayer.jellyfin-<version>.fpplugin` from [the latest release](../../releases/latest) and
+  open it (or drop it on the player, or Settings → Plugins → Install a plugin).
+
+Either way the player asks before it installs anything. Then switch the plugin on, press its button on the player's
+start screen and give your server's address. It needs Frame Player 2; pages look as above from 2.0.0-beta.104 on, and
+are plainer in earlier builds.
 
 ## What a viewer gets
 
