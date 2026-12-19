@@ -32,6 +32,11 @@ export class Kept<T> {
 
   #run = async (quiet: boolean): Promise<void> => {
     const mine = ++this.#asked;
+    // The page's keep outlives this instance, and another instance of the page may ask meanwhile: the keep takes the
+    // newest question's answer, not the last to arrive.
+    const ticketKey = `${this.#key}:ticket`;
+    const ticket = ((this.#memo[ticketKey] as number | undefined) ?? 0) + 1;
+    this.#memo[ticketKey] = ticket;
     const revision = jf.revision;
     if (!quiet) {
       this.loading = true;
@@ -40,8 +45,10 @@ export class Kept<T> {
     try {
       const answer = await this.#ask();
       // Kept even when the page is gone by now: it is what the viewer comes back to.
-      this.#memo[this.#key] = answer;
-      this.#memo[`${this.#key}:revision`] = revision;
+      if (this.#memo[ticketKey] === ticket) {
+        this.#memo[this.#key] = answer;
+        this.#memo[`${this.#key}:revision`] = revision;
+      }
       if (mine === this.#asked) this.data = answer;
     } catch {
       if (mine === this.#asked && !quiet) this.failed = true;

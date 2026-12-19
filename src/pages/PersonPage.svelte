@@ -2,6 +2,7 @@
   // A person: who they are, as the server knows them (as its web client shows), and the films and series of the
   // viewer's libraries they are in.
   import { app, t } from '@frameplayer/plugin';
+  import { untrack } from 'svelte';
   import { Kept } from '../components/BrowseKept.svelte';
   import type { Item } from '../jellyfin/types';
   import { cardOf, picture, seenOf } from '../lib/items';
@@ -12,16 +13,10 @@
   let { place, nav, memo, page }: PageProps & { page: Extract<Page, { kind: 'person' }> } = $props();
 
   // svelte-ignore state_referenced_locally
-  // Who they are is asked beside the list; a server that has nothing of them, or does not answer, leaves the page as it
-  // was: their name over what they are in.
-  // svelte-ignore state_referenced_locally
-  const kept = new Kept(memo, 'person', async () => {
-    const [found, who] = await Promise.all([list({ personId: page.id, kinds: 'Movie,Series', limit: 100 }), person(page.id).catch(() => null)]);
-    return { items: found.items, who };
-  });
+  const kept = new Kept(memo, 'items', async () => (await list({ personId: page.id, kinds: 'Movie,Series', limit: 100 })).items);
   // svelte-ignore state_referenced_locally
   kept.attach(place);
-  const items = $derived(kept.data?.items);
+  const items = $derived(kept.data);
   /** What they are in, by kind under a heading of its own, as the server's web client lists them. */
   const groups = $derived.by(() => {
     if (!items) return [];
@@ -31,7 +26,24 @@
       { key: 'series', title: t('person.series'), items: of('Series') },
     ].filter((group) => group.items.length);
   });
-  const who = $derived<Item | null>(kept.data?.who ?? null);
+  // Who they are, asked on its own: what they are in is drawn without waiting for it. Kept once answered; a server that
+  // has nothing of them, or does not answer, leaves their name over what they are in, and is asked again next time.
+  let who = $state.raw<Item | null>(untrack(() => (memo.who as Item | undefined) ?? null));
+  $effect(() => {
+    if (who) return;
+    let gone = false;
+    person(page.id).then(
+      (found) => {
+        if (gone) return;
+        memo.who = found;
+        who = found;
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  });
 
   /**
    * A date the server keeps, in the viewer's language and on their clock, as the server's web client reads it: the

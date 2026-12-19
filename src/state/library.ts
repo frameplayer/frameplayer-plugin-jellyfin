@@ -29,15 +29,25 @@ export interface Home {
   latest: { library: Item; items: Item[] }[];
 }
 
+/** The question for the libraries while it is under way: the home page and its first shelf ask it once between them. */
+let viewsAsked: { of: string; answer: Promise<Item[]> } | null = null;
+
 export function libraries(): Promise<Item[]> {
-  return jf.ask(async (api) => ((await api.libraries())?.Items ?? []).filter(shown));
+  const of = `${jf.account?.serverId}|${jf.account?.userId}`;
+  if (viewsAsked?.of === of) return viewsAsked.answer;
+  const asked = { of, answer: jf.ask(async (api) => ((await api.libraries())?.Items ?? []).filter(shown)) };
+  viewsAsked = asked;
+  const done = () => {
+    if (viewsAsked === asked) viewsAsked = null;
+  };
+  asked.answer.then(done, done);
+  return asked.answer;
 }
 
 /** The home page: what is under way, what is next, and the newest of each library. A row the server refused is left out. */
 export function home(): Promise<Home> {
   return jf.ask(async (api) => {
-    const [resume, nextUp, views] = await Promise.all([api.resume().catch(() => null), api.nextUp(16, undefined, false).catch(() => null), api.libraries()]);
-    const all = (views?.Items ?? []).filter(shown);
+    const [resume, nextUp, all] = await Promise.all([api.resume().catch(() => null), api.nextUp(16, undefined, false).catch(() => null), libraries()]);
     const fresh = all.filter((l) => String(l.CollectionType).toLowerCase() !== 'boxsets').slice(0, 8);
     const latest = await Promise.all(fresh.map((l) => api.latest(l.Id, 16).catch(() => [])));
     return {
@@ -103,10 +113,11 @@ function keptItems() {
   return asked;
 }
 
-export function item(id: string): Promise<Item> {
+/** An item, the one asked for already when there is one; `fresh` asks the server again and keeps its answer instead. */
+export function item(id: string, fresh = false): Promise<Item> {
   const kept = keptItems();
   const had = kept.get(id);
-  if (had) return had.item;
+  if (had && !fresh) return had.item;
   const entry: { item: Promise<Item>; value?: Item } = { item: jf.ask((api) => api.item(id)) };
   entry.item.then(
     (value) => (entry.value = value),
@@ -126,9 +137,16 @@ export function itemNow(id: string): Item | null {
 export async function itemsAhead(ids: readonly string[]): Promise<void> {
   const kept = keptItems();
   const wanted = [...new Set(ids)].filter((id) => id && !kept.has(id)).slice(0, ITEMS_AHEAD);
+  // The ids are of this server, this account and what it knew: none of them is asked once any of that changed (a
+  // sign-out and another sign-in while the queue went on).
+  const of = askedOf;
   let next = 0;
   const one = async () => {
-    while (next < wanted.length) await item(wanted[next++]).catch(() => {});
+    while (next < wanted.length) {
+      keptItems();
+      if (askedOf !== of) return;
+      await item(wanted[next++]).catch(() => {});
+    }
   };
   await Promise.all(Array.from({ length: ITEMS_AT_ONCE }, one));
 }
