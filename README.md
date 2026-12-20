@@ -2,7 +2,7 @@
   <img src="icon.png" width="88" height="88" alt="">
 </p>
 
-<h1 align="center">Jellyfin Client for Frame Player 2</h1>
+<h1 align="center">Jellyfin for Frame Player 2</h1>
 
 <p align="center">
   Your own Jellyfin server inside <a href="https://frameplayer.app/v2">Frame Player 2</a>,<br>
@@ -41,7 +41,8 @@
   <sub>A film's page, Home, a library and a series. Press a picture for its full size.</sub>
 </p>
 
-Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin project, nor endorsed by it.
+Made with `@frameplayer/plugin`. Unofficial: not affiliated with the Jellyfin project, nor endorsed by it. The Jellyfin
+name and logo are used [with the team's permission](https://github.com/jellyfin/jellyfin-meta/discussions/173#discussioncomment-20569090).
 
 ## Installing
 
@@ -125,5 +126,9 @@ The documentation of the kit: https://frameplayer.app/plugins/docs
 
 ## Licence
 
-[MIT](LICENSE). The films in the pictures above do not exist: their names, posters and descriptions were made for
+[MIT](LICENSE), except the Jellyfin logo from [jellyfin-ux](https://github.com/jellyfin/jellyfin-ux): `icon.png` (scaled
+down) and the `glyph` in `plugin.json` (redrawn as an outline), © the Jellyfin contributors,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The films in the pictures above do not exist: their names, posters and descriptions were made for
 these pictures.
