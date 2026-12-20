@@ -338,11 +338,15 @@ describe('a library', () => {
       expect(titles(grid())).toEqual(['The General', 'The Gold Rush', 'Charade', 'His Girl Friday']);
       expect(last()).toMatchObject({ sortBy: 'CommunityRating,SortName', sortOrder: 'Descending,Ascending' });
 
-      expect(page.find('button', s['library.order']).text).toBe(s['library.descending']);
-      await page.press('button', s['library.order']);
+      // The order is a drawing alone; which way it runs is its label, under the pointer and for a screen reader.
+      const order = page.find('button', s['library.descending']);
+      expect(order.text).toBe('');
+      const descending = order.props.glyph;
+      expect(descending).toBeTruthy();
+      await page.press('button', s['library.descending']);
       await run.until(() => titles(grid())[0] === 'His Girl Friday');
       expect(last()).toMatchObject({ sortBy: 'CommunityRating,SortName', sortOrder: 'Ascending,Ascending' });
-      expect(page.find('button', s['library.order']).text).toBe(s['library.ascending']);
+      expect(page.find('button', s['library.ascending']).props.glyph).not.toBe(descending);
 
       await page.toggle(page.find('switch', s['library.unwatched']), true);
       await run.until(() => titles(grid()).length === 3);
@@ -361,6 +365,26 @@ describe('a library', () => {
       await run.until(() => run.storage.prefs?.views?.[ID.movies]?.genre === 'Mystery');
       const view = { sortBy: 'CommunityRating', descending: false, unplayed: true, favorite: false, genre: 'Mystery' };
       expect(run.storage.prefs.views).toEqual({ [ID.movies]: view });
+    });
+  });
+
+  test('a library sorts by length, the shortest first, and turned round the longest', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake, { tab: 'libraries' }), async (run) => {
+      const s = run.strings;
+      const page = await library(run, 'Movies', 4);
+      const grid = () => page.find('grid', 'Movies');
+      const last = () => lists(fake).at(-1)!.query;
+      await page.choose(page.find('select', s['library.sort']), 'Runtime');
+      await run.until(() => last().sortBy === 'Runtime,SortName');
+      // The name only breaks ties.
+      expect(last()).toMatchObject({ sortBy: 'Runtime,SortName', sortOrder: 'Ascending,Ascending' });
+      await run.until(() => titles(grid())[0] === 'Charade');
+      expect(titles(grid())).toEqual(['Charade', 'The General', 'His Girl Friday', 'The Gold Rush']);
+      await page.press('button', s['library.ascending']);
+      await run.until(() => titles(grid())[0] === 'The Gold Rush');
+      expect(last()).toMatchObject({ sortBy: 'Runtime,SortName', sortOrder: 'Descending,Ascending' });
+      expect(page.find('button', s['library.descending'])).toBeTruthy();
     });
   });
 
