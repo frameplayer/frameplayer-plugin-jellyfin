@@ -79,6 +79,9 @@ button on the player's start screen and give your server's address. It needs Fra
 
 Tested on Jellyfin 12.4. Servers before 10.9 are asked by their own, older paths, which is covered only against
 the pretend server; the opening and credits need 10.10 or later with a server plugin that finds them.
+- **Watching together** (from 2.0.0-beta.116): once you agree to show the room this plugin's films, the others who have
+  an account on the same server can open the film with their own copy of the plugin. The room is given the film's title
+  and length, its id and the server's id; never the server's address, your account or the token.
 
 ## What it can reach
 

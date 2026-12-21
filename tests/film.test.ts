@@ -118,6 +118,30 @@ describe('a film that is refused', () => {
   }
 });
 
+describe('a film named by another viewer in a room', () => {
+  test('opens with this viewer\'s own sign-in, and tells a room nothing of the server or the account', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      const film = await run.open({ key: ID.charade, source: SERVER_ID, room: true });
+      expect(film).toMatchObject({ key: ID.charade, source: SERVER_ID, shareable: true });
+      // What a room is given to ask the others by.
+      const told = `${film!.source}/${film!.key}`;
+      for (const own of [new URL(SERVER).host, 'token-1', 'user-1', 'device-1']) expect(told).not.toContain(own);
+    });
+  });
+
+  test('a key that is no id is refused, and never becomes a part of a request', async () => {
+    const fake = fakeJellyfin();
+    await watch(viewer(fake), async (run) => {
+      for (const key of ['../Sessions/Logout?x=', 'charade/../../Users', 'charade?fields=Path', '', '%2e%2e', 'x'.repeat(65)]) {
+        expect(await run.open({ key, source: SERVER_ID, room: true })).toEqual({ refused: 'unavailable' });
+      }
+      expect(await run.open({ key: ID.charade, source: 'their-server', room: true })).toEqual({ refused: 'unavailable', action: TO_SECTION });
+      expect(fake.requests).toEqual([]);
+    });
+  });
+});
+
 describe('a film that opens', () => {
   test('the film is the file itself: the token never in its address, the sign-in in its headers', async () => {
     const fake = fakeJellyfin();

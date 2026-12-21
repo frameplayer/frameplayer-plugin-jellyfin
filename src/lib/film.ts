@@ -133,6 +133,9 @@ export function filmOf({ api, item, info, choice = {}, serverId, episodes, segme
     url: whole ? api.fileUrl(item.Id, source, info?.PlaySessionId) : api.transcodeUrl(source),
     title: playTitle(item),
     headers: api.streamHeaders(),
+    // Watched together, the others may open it with their own sign-in: the item's id and the server's are the same for
+    // everybody who has an account there, and neither says where the server is or whose account asked.
+    shareable: true,
   };
   // An episode's season: a soundtrack chosen in one episode is chosen in the next.
   if (item.Type === 'Episode' && (item.SeasonId || item.SeriesId)) film.group = item.SeasonId || item.SeriesId;

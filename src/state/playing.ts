@@ -168,12 +168,19 @@ export async function playOrSay(id: string, choice: Choice = {}): Promise<boolea
   }
 }
 
-/** A film of this server chosen in the player's history or its queue: where it plays from now, or why it does not. */
+/** An item's id as a server writes one. A key from a room is another viewer's word, and goes into a request's path. */
+const ITEM_ID = /^[\w-]{1,64}$/;
+
+/**
+ * A film of this server chosen in the player's history or its queue, or named by another viewer of the server in a room
+ * where they watch together: where it plays from now, or why it does not.
+ */
 export async function reopen(request: Parameters<NonNullable<import('@frameplayer/plugin').Plugin['open']>>[0]): Promise<Film | Refusal | void> {
   const { key, source, prepare, variant } = request;
   const refuse = (refusal: Refusal): Refusal | void => (prepare ? undefined : refusal);
   // Of a server they have since left.
   if (!jf.account || source !== jf.account.serverId) return refuse({ refused: 'unavailable', action: { section: 'library' } });
+  if (!ITEM_ID.test(key)) return refuse({ refused: 'unavailable' });
   if (!jf.allowed) return refuse({ refused: 'no-access', action: { section: 'library' } });
   if (!jf.signedIn) return refuse({ refused: 'sign-in', action: { section: 'library' } });
   const choice: Choice = variant ? parseVariant(variant) : {};
