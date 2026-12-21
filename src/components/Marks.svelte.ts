@@ -37,7 +37,7 @@ export class Marks {
     try {
       const item = this.#item();
       if (id === 'watched') {
-        await setPlayed(item.Id, !this.played);
+        await setPlayed(item, !this.played);
         this.played = !this.played;
       } else {
         await setFavorite(item.Id, !this.favorite);

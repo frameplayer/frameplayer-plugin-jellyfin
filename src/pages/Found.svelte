@@ -2,6 +2,7 @@
   // What the server found for the words typed into the player's search field: people, then titles.
   import { t } from '@frameplayer/plugin';
   import { Kept } from '../components/BrowseKept.svelte';
+  import { chosen, menuOf } from '../components/CardMenu';
   import { cardOf, seenOf, portrait } from '../lib/items';
   import { search } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
@@ -19,9 +20,9 @@
   }
   // svelte-ignore state_referenced_locally
   const kept = new Kept(memo, 'result', () => search(query));
-  // Asked once: coming back from a title does not search again.
+  // Coming back from a title does not search again, unless a mark was set meanwhile, there or in a card's menu.
   // svelte-ignore state_referenced_locally
-  kept.attach(place, false);
+  kept.attach(place);
   const result = $derived(kept.data);
 
   $effect(() => place.title(t('search.title', { query })));
@@ -54,7 +55,7 @@
     {#if result.items.length}
       <fp-grid label={t('search.titles')}>
         {#each result.items as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+          <fp-card {...cardOf(jf.api!, item, 'poster')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-grid>
     {/if}

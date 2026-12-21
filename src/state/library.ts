@@ -197,14 +197,26 @@ export function search(words: string): Promise<{ items: Item[]; people: Item[] }
   });
 }
 
-/** Marks a title seen or not. The pages that show it ask again (`jf.revision`). */
-export async function setPlayed(id: string, played: boolean): Promise<void> {
+/** Marks a title seen or not. The pages that show it ask again (`jf.revision`): an episode's series, whose unwatched ones are counted, too. */
+export async function setPlayed({ Id: id, SeriesId: series }: Item, played: boolean): Promise<void> {
   await jf.ask((api) => api.setPlayed(id, played));
-  jf.touch();
+  jf.touch(id, series);
 }
 
 /** Puts a title among the viewer's favourites, or takes it out. */
 export async function setFavorite(id: string, favorite: boolean): Promise<void> {
   await jf.ask((api) => api.setFavorite(id, favorite));
-  jf.touch();
+  jf.touch(id);
+}
+
+/**
+ * A list as it was read at `revision`, for one that is not read again whole when a mark moved (a random order, a long
+ * list, "More like this"): asks the server for the items that changed since alone, and answers with what puts them in
+ * their places. Null when none of them is in the list.
+ */
+export async function changed(items: readonly Item[], revision: number): Promise<((items: Item[]) => Item[]) | null> {
+  const ids = jf.movedSince(revision).filter((id) => items.some((i) => i.Id === id));
+  if (!ids.length) return null;
+  const now = new Map(((await jf.ask((api) => api.cards(ids)))?.Items ?? []).map((i) => [i.Id, i]));
+  return (list) => list.map((i) => now.get(i.Id) ?? i);
 }

@@ -96,6 +96,8 @@ interface How {
 /** Asks the server for the item and how it would send it, and makes the film. */
 function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
   return jf.ask(async (api) => {
+    // The server asked, whichever one the viewer is at by the time it has answered: the film is known by it.
+    const { serverId } = jf.account!;
     const [item, decodes] = await Promise.all([api.item(id), capabilities()]);
     const most = prefs.quality || UNLIMITED;
     const [info, episodes, segments, ids] = await Promise.all([
@@ -112,7 +114,7 @@ function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
       segmentsOf(api, id),
       how.prepare ? undefined : catalogued(api, item),
     ]);
-    const made = filmOf({ api, item, info, choice, serverId: jf.account!.serverId, episodes, segments, ids, asFile: how.prepare });
+    const made = filmOf({ api, item, info, choice, serverId, episodes, segments, ids, asFile: how.prepare });
     if (!made) throw new NoStream();
     return made;
   });
@@ -168,12 +170,19 @@ export async function playOrSay(id: string, choice: Choice = {}): Promise<boolea
   }
 }
 
-/** A film of this server chosen in the player's history or its queue: where it plays from now, or why it does not. */
+/** An item's id as a server writes one. A key from a room is another viewer's word, and goes into a request's path. */
+const ITEM_ID = /^[\w-]{1,64}$/;
+
+/**
+ * A film of this server chosen in the player's history or its queue, or named by another viewer of the server in a room
+ * where they watch together: where it plays from now, or why it does not.
+ */
 export async function reopen(request: Parameters<NonNullable<import('@frameplayer/plugin').Plugin['open']>>[0]): Promise<Film | Refusal | void> {
   const { key, source, prepare, variant } = request;
   const refuse = (refusal: Refusal): Refusal | void => (prepare ? undefined : refusal);
   // Of a server they have since left.
   if (!jf.account || source !== jf.account.serverId) return refuse({ refused: 'unavailable', action: { section: 'library' } });
+  if (!ITEM_ID.test(key)) return refuse({ refused: 'unavailable' });
   if (!jf.allowed) return refuse({ refused: 'no-access', action: { section: 'library' } });
   if (!jf.signedIn) return refuse({ refused: 'sign-in', action: { section: 'library' } });
   const choice: Choice = variant ? parseVariant(variant) : {};
@@ -243,7 +252,7 @@ export function playback(event: PlaybackEvent): void | Promise<void> {
   const last = (failed = false) => {
     const told = report('report stop', () => api.reportStop(failed ? { ...state, Failed: true } : state)).then(() => {
       // Another stream of the same film took over: the viewer is still watching it.
-      if (!event.replacedBy) jf.touch();
+      if (!event.replacedBy) jf.touch(event.key);
     });
     return Promise.race([told, wait(LAST_MS)]);
   };

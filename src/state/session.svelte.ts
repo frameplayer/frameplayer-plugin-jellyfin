@@ -7,7 +7,7 @@
 
 import { app, log, requestOrigin, secrets, storage, t } from '@frameplayer/plugin';
 import { connect, Unauthorized, type Api } from '../jellyfin/api';
-import { isHomeName, newDeviceId, originOf, serverAddress } from '../lib/util';
+import { isHomeName, newDeviceId, originOf, playerSince, serverAddress } from '../lib/util';
 
 /** The server once it was found, the user once signed in. Kept in `storage`; the token is in `secrets`. */
 export interface Account {
@@ -37,6 +37,17 @@ function reachedAs(server: string): string | null {
   return originOf(app.granted) + new URL(server).pathname.replace(/\/+$/, '');
 }
 
+/**
+ * Why the player refused an address before it asked the viewer, which it says in words meant for the log alone. Which
+ * refusal it was is told by the address: a name only the home network answers for (`nas`, `media.local`) was not found
+ * there, or leads out of it, and a player before 2.0.0-beta.118 lets no plugin reach one at all; any other address that
+ * got this far is well formed, so nothing answered for its name.
+ */
+export function whyRefused(server: string): string {
+  if (!isHomeName(server)) return t('error.no_name');
+  return playerSince(app.version, 118) ? t('error.home_name') : t('error.digits');
+}
+
 class Session {
   account = $state.raw<Account | null>(null);
   token = $state('');
@@ -62,6 +73,8 @@ class Session {
   /** Moves on with every change of server or user: an answer for an earlier one is nobody's. */
   #epoch = 0;
   #quickTimer: ReturnType<typeof setInterval> | undefined;
+  /** The items `touch` was told of, each with the last revision it made. */
+  #moved = new Map<string, number>();
 
   /** Reads what is kept. Short: the first screen waits for it, so the server is asked after it, not in it. */
   async load(): Promise<void> {
@@ -135,10 +148,7 @@ class Session {
     } catch (e) {
       await storage.remove('asked');
       log.warn('address:', String((e as Error)?.message ?? e));
-      // The player refuses before it asks the viewer, and says why in words meant for the log alone. Which refusal
-      // it was is told by the address: a name only the home network answers for (`nas`, `media.local`) the player
-      // lets no plugin reach; any other address that got this far is well formed, so nothing answered for its name.
-      throw new Error(isHomeName(server) ? t('error.digits') : t('error.no_name'));
+      throw new Error(whyRefused(server));
     }
     if (!yes) {
       await storage.remove('asked');
@@ -273,9 +283,15 @@ class Session {
     }
   }
 
-  /** What the server knows of the viewer changed: pages that show it ask again. */
-  touch(): void {
+  /** What the server knows of the viewer changed, of these items when it is known which: pages that show it ask again. */
+  touch(...ids: (string | undefined)[]): void {
     this.revision++;
+    for (const id of ids) if (id) this.#moved.set(id, this.revision);
+  }
+
+  /** The items the server knows something new of since a revision: a film that ended, a mark that was set. */
+  movedSince(revision: number): string[] {
+    return [...this.#moved].filter(([, at]) => at > revision).map(([id]) => id);
   }
 }
 

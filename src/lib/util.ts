@@ -44,7 +44,7 @@ export function serverAddress(typed: unknown): string | null {
 
 /**
  * Whether an address names its server by a name only the home network answers for: a bare name (`nas`) or one of
- * `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`. The player lets no plugin reach such a name (its
+ * `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`. The player refuses one it does not find on this network (its
  * `docs/player.md`, "A server at home"), and its refusal carries no reason to read but its words, which are not
  * ours to parse: the address's own shape says which refusal it was.
  */

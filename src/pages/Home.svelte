@@ -3,6 +3,7 @@
   import { app, t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
   import { Kept } from '../components/BrowseKept.svelte';
+  import { chosen, menuOf } from '../components/CardMenu';
   import type { Item } from '../jellyfin/types';
   import { cardOf, picture, seenOf } from '../lib/items';
   import { playerSince } from '../lib/util';
@@ -54,9 +55,9 @@
      2.0.0-beta.104 draws no such button, so there the card itself plays. -->
 {#snippet going(item: Item)}
   {#if playsFromCard}
-    <fp-card {...cardOf(jf.api!, item, 'continued')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} onplay={() => playOrSay(item.Id)} />
+    <fp-card {...cardOf(jf.api!, item, 'continued')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} onplay={() => playOrSay(item.Id)} />
   {:else}
-    <fp-card {...cardOf(jf.api!, item, 'continued')} onpress={() => playOrSay(item.Id)} />
+    <fp-card {...cardOf(jf.api!, item, 'continued')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => playOrSay(item.Id)} />
   {/if}
 {/snippet}
 
@@ -118,7 +119,7 @@
           onmore={() => nav.go({ kind: 'library', id: library.Id, name: library.Name ?? '', collectionType: library.CollectionType, newest: true })}
         >
           {#each row.items as item (item.Id)}
-            <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+            <fp-card {...cardOf(jf.api!, item, 'poster')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
           {/each}
         </fp-shelf>
       {/each}
