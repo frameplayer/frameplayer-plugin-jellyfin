@@ -235,12 +235,12 @@ describe('a film', () => {
       expect(resumed.resume).toEqual({ position: 600, updatedAt: Date.parse(fake.mark(ID.friday).LastPlayedDate!) });
       expect(resumed.startAt).toBeUndefined();
 
-      // Starting over is the player's icon alone, round and filled beside the button that goes on, named for a
-      // screen reader: not the player's loop (`repeat`).
+      // Starting over is an icon alone, round and filled beside the button that goes on, named for a screen reader: an
+      // arrow going round, drawn by the plugin, with the player's `start` where shapes are not drawn.
       const over = page.find('button', (b) => b.props.label === s['play.restart']);
       expect(over.text).toBe('');
       expect(over.props).toMatchObject({ icon: 'start', size: 'l', kind: 'primary' });
-      expect(over.props.glyph).toBeUndefined();
+      expect(over.props.glyph.map((shape: { d: string }) => shape.d.slice(0, 7))).toEqual(['M12 4.4', 'M12.6 2']);
       const restarted = await press(run, page, s['play.restart']);
       expect(restarted.startAt).toBe(0);
       expect(restarted.resume).toBeUndefined();
