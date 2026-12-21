@@ -59,6 +59,7 @@
   "error.not_allowed": "播放器未获准连接此地址",
   "error.no_name": "没有任何服务器响应此名称。请检查拼写。",
   "error.digits": "播放器不通过仅限家庭网络的名称（nas、media.local）访问服务器。请填写服务器的完整名称，或数字地址（192.168.… 或 100.…）。",
+  "error.home_name": "播放器在你的家庭网络中找不到这个名称。请检查拼写并确认服务器已开启，或填写数字地址（192.168.… 或 100.…）。",
   "error.unreachable": "服务器没有响应。请检查地址，并确认服务器正在运行。",
   "error.unreachable_title": "服务器没有响应",
   "error.not_jellyfin": "此地址上没有 Jellyfin 服务器",

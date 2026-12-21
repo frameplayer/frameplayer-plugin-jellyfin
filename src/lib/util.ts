@@ -44,7 +44,7 @@ export function serverAddress(typed: unknown): string | null {
 
 /**
  * Whether an address names its server by a name only the home network answers for: a bare name (`nas`) or one of
- * `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`. The player lets no plugin reach such a name (its
+ * `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`. The player refuses one it does not find on this network (its
  * `docs/player.md`, "A server at home"), and its refusal carries no reason to read but its words, which are not
  * ours to parse: the address's own shape says which refusal it was.
  */
@@ -55,8 +55,17 @@ export function isHomeName(address: string): boolean {
   } catch {
     return false;
   }
-  if (!host || host === 'localhost' || host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
+  if (!host || host === 'localhost' || isDigits(address)) return false;
   return !host.includes('.') || /\.(local|lan|home|internal|home\.arpa)$/.test(host);
+}
+
+/** Whether an address names its server in digits, which lead to one machine and nowhere else. */
+export function isDigits(address: string): boolean {
+  try {
+    return /^(\[.*\]|\d{1,3}(\.\d{1,3}){3})$/.test(new URL(address).hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** The origin of an address, '' for what is none. `app.origins` always name their port; this compares them. */

@@ -30,6 +30,14 @@ export class Kept<T> {
   /** Asked again without a sign of it: what is shown stays, and the answer takes its place when it comes. */
   refresh = (): Promise<void> => this.#run(true);
 
+  /** "Try again", from the viewer's press: the server's name is looked up again first, see `lookAgain`. */
+  again = async (): Promise<void> => {
+    this.loading = true;
+    this.failed = false;
+    await jf.lookAgain();
+    return this.load();
+  };
+
   #run = async (quiet: boolean): Promise<void> => {
     const mine = ++this.#asked;
     // The page's keep outlives this instance, and another instance of the page may ask meanwhile: the keep takes the

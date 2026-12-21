@@ -7,7 +7,7 @@
 
 import { app, log, requestOrigin, secrets, storage, t } from '@frameplayer/plugin';
 import { connect, Unauthorized, type Api } from '../jellyfin/api';
-import { isHomeName, newDeviceId, originOf, serverAddress } from '../lib/util';
+import { isDigits, isHomeName, newDeviceId, originOf, playerSince, serverAddress } from '../lib/util';
 
 /** The server once it was found, the user once signed in. Kept in `storage`; the token is in `secrets`. */
 export interface Account {
@@ -35,6 +35,17 @@ function reachedAs(server: string): string | null {
   if (allowedNow(server)) return server;
   if (!app.granted) return null;
   return originOf(app.granted) + new URL(server).pathname.replace(/\/+$/, '');
+}
+
+/**
+ * Why the player refused an address before it asked the viewer, which it says in words meant for the log alone. Which
+ * refusal it was is told by the address: a name only the home network answers for (`nas`, `media.local`) was not found
+ * there, or leads out of it, and a player before 2.0.0-beta.118 lets no plugin reach one at all; any other address that
+ * got this far is well formed, so nothing answered for its name.
+ */
+export function whyRefused(server: string): string {
+  if (!isHomeName(server)) return t('error.no_name');
+  return playerSince(app.version, 118) ? t('error.home_name') : t('error.digits');
 }
 
 class Session {
@@ -135,10 +146,7 @@ class Session {
     } catch (e) {
       await storage.remove('asked');
       log.warn('address:', String((e as Error)?.message ?? e));
-      // The player refuses before it asks the viewer, and says why in words meant for the log alone. Which refusal
-      // it was is told by the address: a name only the home network answers for (`nas`, `media.local`) the player
-      // lets no plugin reach; any other address that got this far is well formed, so nothing answered for its name.
-      throw new Error(isHomeName(server) ? t('error.digits') : t('error.no_name'));
+      throw new Error(whyRefused(server));
     }
     if (!yes) {
       await storage.remove('asked');
@@ -276,6 +284,18 @@ class Session {
   /** What the server knows of the viewer changed: pages that show it ask again. */
   touch(): void {
     this.revision++;
+  }
+
+  /**
+   * Before the server is asked again at the viewer's press. A name that leads to another address of their network than
+   * the one they allowed (the router gave the server a new one) is refused by the player as a server that is off is:
+   * it looks the name up here and asks the viewer about the new address. A yes starts the plugin again. Nothing is
+   * asked while the name leads where it did, and an address in digits leads nowhere else.
+   */
+  async lookAgain(): Promise<void> {
+    const server = this.account?.server;
+    if (!server || isDigits(server)) return;
+    await requestOrigin(server).catch((e) => log.warn('address:', String((e as Error)?.message ?? e)));
   }
 }
 

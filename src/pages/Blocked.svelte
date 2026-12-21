@@ -3,7 +3,7 @@
   // can be shown until they allow it again. A yes to the player's question starts the plugin again.
   import { t } from '@frameplayer/plugin';
   import type { PageProps } from '../state/nav.svelte';
-  import { jf } from '../state/session.svelte';
+  import { jf, whyRefused } from '../state/session.svelte';
 
   let { place }: { place: PageProps['place'] } = $props();
 
@@ -22,8 +22,8 @@
       // A yes starts the plugin again, and nothing comes back.
       if (!(await jf.allowAgain())) error = t('error.not_allowed');
     } catch {
-      // The player refuses a name only the home network answers for.
-      error = t('error.digits');
+      // The name is not found, or leads out of the home network.
+      error = whyRefused(address);
     } finally {
       asking = false;
     }

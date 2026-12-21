@@ -55,7 +55,8 @@ name and logo are used [with the team's permission](https://github.com/jellyfin/
 
 Either way the player asks before it installs anything: choose **Install and switch on** (from 2.0.0-beta.107; in
 earlier builds a new plugin starts switched off, and its switch is in Settings → Plugins). Then press the plugin's
-button on the player's start screen and give your server's address. It needs Frame Player 2; pages look as above from
+button on the player's start screen and give your server's address, in digits or by its name on your network
+(`http://nas:8096`, from 2.0.0-beta.118). It needs Frame Player 2; pages look as above from
 2.0.0-beta.110 on, and are plainer in earlier builds.
 
 ## What a viewer gets

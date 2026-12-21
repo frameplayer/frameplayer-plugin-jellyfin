@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { startPlugin } from '@frameplayer/plugin/test';
-import { isHomeName, playerSince, serverAddress } from '../src/lib/util';
+import { isDigits, isHomeName, playerSince, serverAddress } from '../src/lib/util';
 import { fakeJellyfin, SERVER, SERVER_ID, SERVER_NAME, SERVER_VERSION, USER } from './fake-jellyfin';
 
 type Run = Awaited<ReturnType<typeof startPlugin>>;
@@ -73,13 +73,48 @@ describe('the server address', () => {
     throw new Error('refused, in words the plugin does not read');
   };
 
-  test('a name the player cannot let a plugin reach asks for the address in digits', async () => {
+  test('a server at home is found by its name on the network', async () => {
+    for (const [typed, server] of [['nas', 'http://nas:8096'], ['http://nas:8096', 'http://nas:8096'], ['media.local', 'http://media.local:8096']] as const) {
+      const fake = fakeJellyfin();
+      const named = (url: string, init?: RequestInit) => fake.fetch(url.replace(server, SERVER), init);
+      await watch({ fetch: named, origins: [server], requestOrigin: () => true }, async (run) => {
+        const page = await typeAddress(run, typed);
+        await run.until(() => page.find('heading', signInTitle(run)));
+        expect(run.asked).toEqual([server]);
+        await run.until(() => run.storage.account);
+        expect(run.storage.account.server).toBe(server);
+      });
+    }
+  });
+
+  test('a name the home network does not answer for is said so, with the way by digits', async () => {
     for (const [typed, asked] of [['nas', 'http://nas:8096'], ['media.local', 'http://media.local:8096'], ['https://tv.lan', 'https://tv.lan']] as const) {
       await watch({ requestOrigin: refuse }, async (run) => {
         const page = await typeAddress(run, typed);
-        await run.until(() => addressField(page).props.error === run.strings['error.digits']);
+        await run.until(() => addressField(page).props.error === run.strings['error.home_name']);
         expect(run.asked).toEqual([asked]);
         expect(run.storage.asked).toBeUndefined();
+      });
+    }
+  });
+
+  test('a name that leads to another address now is asked about again by "Try again"; an address in digits is not', async () => {
+    for (const [server, asked] of [['http://nas:8096', ['http://nas:8096']], [SERVER, []]] as const) {
+      const fake = fakeJellyfin();
+      const kept = fake.signedIn();
+      Object.assign(kept.storage.account, { server });
+      fake.fail('network');
+      await watch({ ...kept, fetch: (url, init) => fake.fetch(String(url).replace(server, SERVER), init), origins: [server], requestOrigin: () => false }, async (run) => {
+        const page = await run.mount();
+        await run.until(() => page.find('message', { kind: 'error' }));
+        // Not by itself: only the viewer's press may bring the player's question.
+        expect(run.asked).toEqual([]);
+        await page.press('button', run.strings.again);
+        await run.until(() => page.find('message', { kind: 'error' }));
+        expect(run.asked).toEqual([...asked]);
+        fake.mend();
+        await page.press('button', run.strings.again);
+        await run.until(() => page.find('shelf', run.strings['home.continue']));
       });
     }
   });
@@ -95,6 +130,11 @@ describe('the server address', () => {
   test('a name of the home network is told by its shape', () => {
     for (const home of ['http://nas:8096', 'http://media.local:8096', 'https://tv.lan', 'http://box.home.arpa', 'http://NAS.Internal:8096', 'http://nas.home']) expect(isHomeName(home)).toBe(true);
     for (const other of ['http://192.168.1.20:8096', 'http://localhost:8096', 'http://[fd00::1]:8096', 'https://media.example.net', 'https://local.example.com', 'not an address']) expect(isHomeName(other)).toBe(false);
+  });
+
+  test('an address in digits is told from a name', () => {
+    for (const digits of ['http://192.168.1.20:8096', 'https://[fd00::1]:8920']) expect(isDigits(digits)).toBe(true);
+    for (const name of ['http://nas:8096', 'https://media.example.net', 'https://1.2.3.example.com', 'not an address']) expect(isDigits(name)).toBe(false);
   });
 
   test('what is no address is said so under the field, and the player is not asked', async () => {
