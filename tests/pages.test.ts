@@ -346,7 +346,10 @@ describe('a library', () => {
       await page.press('button', s['library.descending']);
       await run.until(() => titles(grid())[0] === 'His Girl Friday');
       expect(last()).toMatchObject({ sortBy: 'CommunityRating,SortName', sortOrder: 'Ascending,Ascending' });
-      expect(page.find('button', s['library.ascending']).props.glyph).not.toBe(descending);
+      const ascending = page.find('button', s['library.ascending']);
+      expect(ascending.text).toBe('');
+      expect(ascending.props.glyph).toBeTruthy();
+      expect(ascending.props.glyph).not.toBe(descending);
 
       await page.toggle(page.find('switch', s['library.unwatched']), true);
       await run.until(() => titles(grid()).length === 3);
@@ -385,6 +388,29 @@ describe('a library', () => {
       await run.until(() => titles(grid())[0] === 'The Gold Rush');
       expect(last()).toMatchObject({ sortBy: 'Runtime,SortName', sortOrder: 'Descending,Ascending' });
       expect(page.find('button', s['library.descending'])).toBeTruthy();
+    });
+  });
+
+  test('a library kept by length opens by length; series and collections have no such order', async () => {
+    const fake = fakeJellyfin();
+    const view = { sortBy: 'Runtime', descending: true, unplayed: false, favorite: false, genre: '' };
+    const views = { [ID.movies]: view, [ID.shows]: view, [ID.collections]: view };
+    await watch(viewer(fake, { tab: 'libraries', views }), async (run) => {
+      const sort = () => page.find('select', run.strings['library.sort']).props;
+      const offered = () => (sort().choices as { value: string }[]).map((c) => c.value);
+      const page = await library(run, 'Movies', 4);
+      expect(lists(fake)[0].query).toMatchObject({ sortBy: 'Runtime,SortName', sortOrder: 'Descending,Ascending' });
+      expect(sort().value).toBe('Runtime');
+      expect(offered()).toContain('Runtime');
+
+      for (const name of ['Shows', 'Collections']) {
+        await page.fire('detail', 'back');
+        await page.press(await run.until(() => page.find('card', name)));
+        await run.until(() => cardsIn(page.find('grid', name)).length >= 1);
+        expect(lists(fake).at(-1)!.query).toMatchObject({ sortBy: 'SortName', sortOrder: 'Ascending' });
+        expect(sort().value).toBe('SortName');
+        expect(offered()).not.toContain('Runtime');
+      }
     });
   });
 

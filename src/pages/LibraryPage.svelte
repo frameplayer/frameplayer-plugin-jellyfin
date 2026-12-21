@@ -16,7 +16,6 @@
   const PAGE = 60;
   /** The most cards read again in one question when a mark moved; a longer list stays as it is. */
   const AGAIN = 300;
-  const SORTS: readonly SortBy[] = ['SortName', 'DateCreated', 'PremiereDate', 'CommunityRating', 'Runtime', 'DatePlayed', 'Random'];
   /** The order as a drawing: an arrow the way it runs, and bars that grow or shrink down the list. */
   const ASCENDING = 'M6 19V5M3 8l3-3 3 3M11 6h3M11 12h6M11 18h9';
   const DESCENDING = 'M6 5v14M3 16l3 3 3-3M11 6h9M11 12h6M11 18h3';
@@ -39,11 +38,17 @@
   const kinds = kindsOf({ CollectionType: page.collectionType });
   /** Films, series, music videos: something with genres and marks. A folder and a library of collections have only an order. */
   const filtered = kinds !== '' && kinds !== 'BoxSet';
+  /** No length for collections, which the server gives none, nor for series, whose length is that of one episode. */
+  const SORTS: readonly SortBy[] = [
+    'SortName', 'DateCreated', 'PremiereDate', 'CommunityRating',
+    ...(kinds === 'BoxSet' || kinds === 'Series' ? [] : ['Runtime' as const]),
+    'DatePlayed', 'Random',
+  ];
 
   function firstView(): LibraryView {
     const saved = prefs.view(page.id);
     const view: LibraryView = page.newest ? { ...DEFAULT_VIEW, sortBy: 'DateCreated', descending: true } : saved;
-    if (!SORTS.includes(view.sortBy)) view.sortBy = 'SortName';
+    if (!SORTS.includes(view.sortBy)) Object.assign(view, { sortBy: 'SortName', descending: false });
     return filtered ? view : { ...view, unplayed: false, favorite: false, genre: '' };
   }
 
@@ -173,7 +178,7 @@
         { value: 'DateCreated', label: t('library.by_added') },
         { value: 'PremiereDate', label: t('library.by_released') },
         { value: 'CommunityRating', label: t('library.by_rating') },
-        { value: 'Runtime', label: t('library.by_runtime') },
+        ...(SORTS.includes('Runtime') ? [{ value: 'Runtime', label: t('library.by_runtime') }] : []),
         { value: 'DatePlayed', label: t('library.by_played') },
         { value: 'Random', label: t('library.by_random') },
       ]}
