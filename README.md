@@ -30,7 +30,7 @@
 
 <p align="center">
   <a href="docs/home.jpg"><img src="docs/home.jpg" width="32%"
-     alt="Home: what you have begun, what is next up, the latest of each library"></a>
+     alt="Home: what you have begun, what is next up, your libraries"></a>
   <a href="docs/library.jpg"><img src="docs/library.jpg" width="32%"
      alt="A library as a grid, with sorting, a genre, unwatched and favorites"></a>
   <a href="docs/series.jpg"><img src="docs/series.jpg" width="32%"
