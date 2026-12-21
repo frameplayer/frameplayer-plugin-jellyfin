@@ -67,11 +67,16 @@
   const marks = new Marks(() => item);
   /** How much is left of it, said under the pointer over the button that goes on. */
   const left = $derived(remaining(item));
-  // Starting over is an icon alone, which leaves the row room for the soundtrack and the subtitles: the player's
-  // `start`, round and filled beside the button that goes on. A player before 2.0.0-beta.110 has neither the icon nor
-  // the round button, so there it is drawn here: round back to the beginning, against the clock, and play.
+  // Starting over is an icon alone, which leaves the row room for the soundtrack and the subtitles. It is drawn here:
+  // an arrow round against the clock, filled and as heavy as the `play` beside it. The player's own `start` is a bar
+  // and a triangle, which reads as "the previous film": it stands in only where shapes are not drawn. A player before
+  // 2.0.0-beta.110 has no round button, and is given the arrow as a line.
   const round = playerSince(app.version, 110);
-  const RESTART = 'M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4.5 4.2v4.2h4.2M10.4 8.9v6.2l4.9-3.1z';
+  const RESTART = [
+    { d: 'M12 4.4A8.4 8.4 0 1 1 3.6 12.8A1.1 1.1 0 0 1 5.8 12.8A6.2 6.2 0 1 0 12 6.6z' },
+    { d: 'M12.6 2.6V8.4A1.1 1.1 0 0 1 10.9 9.3L7.4 6.4A1.1 1.1 0 0 1 7.4 4.6L10.9 1.7A1.1 1.1 0 0 1 12.6 2.6z' },
+  ];
+  const RESTART_LINE = 'M4.5 12.5a7.5 7.5 0 1 0 2.3-5.4L4.6 9.1M4.5 4.7v4.5h4.5';
   let busy = $state<'' | 'play' | 'restart'>('');
   async function start(what: 'play' | 'restart') {
     if (busy) return;
@@ -150,9 +155,9 @@
         {t('play.resume', { time: clock(at) })}
       </fp-button>
       {#if round}
-        <fp-button kind="primary" size="l" icon="start" label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
+        <fp-button kind="primary" size="l" icon="start" glyph={RESTART} label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
       {:else}
-        <fp-button glyph={RESTART} label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
+        <fp-button glyph={RESTART_LINE} label={t('play.restart')} busy={busy === 'restart'} onpress={() => start('restart')} />
       {/if}
     {:else}
       <fp-button kind="primary" icon="play" busy={busy === 'play'} onpress={() => start('play')}>{t('play.play')}</fp-button>
