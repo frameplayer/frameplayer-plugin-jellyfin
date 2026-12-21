@@ -2,6 +2,7 @@
   // The third tab: the films, series and episodes the viewer marked as favourites.
   import { t } from '@frameplayer/plugin';
   import { Kept } from '../components/BrowseKept.svelte';
+  import { chosen, menuOf } from '../components/CardMenu';
   import { cardOf, seenOf } from '../lib/items';
   import { favorites } from '../state/library';
   import type { PageProps } from '../state/nav.svelte';
@@ -34,21 +35,21 @@
     {#if data.movies.length}
       <fp-shelf title={t('favorites.movies')}>
         {#each data.movies as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+          <fp-card {...cardOf(jf.api!, item, 'poster')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-shelf>
     {/if}
     {#if data.series.length}
       <fp-shelf title={t('favorites.series')}>
         {#each data.series as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+          <fp-card {...cardOf(jf.api!, item, 'poster')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-shelf>
     {/if}
     {#if data.episodes.length}
       <fp-shelf title={t('favorites.episodes')} shape="wide">
         {#each data.episodes as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'wide')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+          <fp-card {...cardOf(jf.api!, item, 'wide')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-shelf>
     {/if}

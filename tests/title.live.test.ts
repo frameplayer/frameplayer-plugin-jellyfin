@@ -219,6 +219,39 @@ live('the pages of a title', () => {
     }
   });
 
+  test('a card\'s menu marks a film watched and back, and the card alone is read again in "More like this"', async () => {
+    const movie = await one('Movie', 'Metropolis');
+    const data = (id: string) => userData(id);
+    await unplayed(movie.Id);
+    try {
+      const page = await run.mount({ kind: 'search', query: movie.Name });
+      const card = () => page.find('card', (c: any) => c.props.id === movie.Id);
+      await run.until(card, { timeout: 10_000 });
+      await page.menu(card(), 'watched');
+      await run.until(() => card().props.watched === true, { timeout: 10_000 });
+      expect((await data(movie.Id)).Played).toBe(true);
+      await page.menu(card(), 'unwatched');
+      await run.until(() => !card().props.watched, { timeout: 10_000 });
+      expect((await data(movie.Id)).Played).toBe(false);
+
+      await page.press(card());
+      const shelf = () => page.find('shelf', run.strings['title.similar']);
+      const alike = (await run.until(shelf, { timeout: 10_000 })).kids.map((c) => c.props.id);
+      const first = () => shelf().kids[0];
+      await unplayed(alike[0]);
+      try {
+        await page.menu(first(), 'watched');
+        await run.until(() => first().props.watched === true, { timeout: 10_000 });
+        expect(shelf().kids.map((c) => c.props.id)).toEqual(alike);
+      } finally {
+        await unplayed(alike[0]);
+      }
+      expect(run.errors).toEqual([]);
+    } finally {
+      await unplayed(movie.Id);
+    }
+  });
+
   test('a series has its seasons as tabs, each with its episodes, and an episode plays with the series as its queue', async () => {
     const show = await one('Series', 'Beverly Hillbillies');
     const page = await pageOf(show);

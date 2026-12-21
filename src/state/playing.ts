@@ -250,7 +250,7 @@ export function playback(event: PlaybackEvent): void | Promise<void> {
   const last = (failed = false) => {
     const told = report('report stop', () => api.reportStop(failed ? { ...state, Failed: true } : state)).then(() => {
       // Another stream of the same film took over: the viewer is still watching it.
-      if (!event.replacedBy) jf.touch();
+      if (!event.replacedBy) jf.touch(event.key);
     });
     return Promise.race([told, wait(LAST_MS)]);
   };

@@ -24,6 +24,8 @@ export interface Account {
 /** How long a Quick Connect code is waited on, and how often the server is asked. */
 const QUICK_MS = 5 * 60 * 1000;
 const QUICK_EVERY_MS = 3000;
+/** How many items that changed are remembered (`movedSince`). */
+const MOVED = 100;
 
 const allowedNow = (server: string | undefined): boolean => !!server && app.origins.some((o) => originOf(o) === originOf(server));
 
@@ -73,6 +75,8 @@ class Session {
   /** Moves on with every change of server or user: an answer for an earlier one is nobody's. */
   #epoch = 0;
   #quickTimer: ReturnType<typeof setInterval> | undefined;
+  /** The items `touch` was told of, the last ones, each with the revision it made. */
+  #moved: { id: string; at: number }[] = [];
 
   /** Reads what is kept. Short: the first screen waits for it, so the server is asked after it, not in it. */
   async load(): Promise<void> {
@@ -281,9 +285,16 @@ class Session {
     }
   }
 
-  /** What the server knows of the viewer changed: pages that show it ask again. */
-  touch(): void {
+  /** What the server knows of the viewer changed, of these items when it is known which: pages that show it ask again. */
+  touch(...ids: (string | undefined)[]): void {
     this.revision++;
+    for (const id of ids) if (id) this.#moved.push({ id, at: this.revision });
+    this.#moved = this.#moved.slice(-MOVED);
+  }
+
+  /** The items the server knows something new of since a revision: a film that ended, a mark that was set. */
+  movedSince(revision: number): string[] {
+    return [...new Set(this.#moved.filter((m) => m.at > revision).map((m) => m.id))];
   }
 
   /**

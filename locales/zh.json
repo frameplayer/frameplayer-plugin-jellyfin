@@ -125,6 +125,8 @@
   "mark.unwatched": "标记为未看",
   "mark.favorite": "加入收藏",
   "mark.unfavorite": "取消收藏",
+  "mark.favorited": "已加入收藏",
+  "mark.unfavorited": "已取消收藏",
   "mark.watched_short": "已看",
   "mark.favorite_short": "收藏",
   "title.series": "前往剧集",

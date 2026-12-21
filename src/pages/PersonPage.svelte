@@ -4,6 +4,7 @@
   import { app, t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
   import { Kept } from '../components/BrowseKept.svelte';
+  import { chosen, menuOf } from '../components/CardMenu';
   import type { Item } from '../jellyfin/types';
   import { cardOf, picture, seenOf } from '../lib/items';
   import { list, person } from '../state/library';
@@ -93,7 +94,7 @@
       <fp-heading level={3}>{group.title}</fp-heading>
       <fp-grid label={group.title}>
         {#each group.items as item (item.Id)}
-          <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+          <fp-card {...cardOf(jf.api!, item, 'poster')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
         {/each}
       </fp-grid>
     {/each}

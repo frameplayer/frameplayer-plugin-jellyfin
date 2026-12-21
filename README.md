@@ -69,6 +69,8 @@ button on the player's start screen and give your server's address, in digits or
   favorites, the cast (each a way to who they are, as the server knows them, and everything they are in), More like
   this. **A series**: the next episode, its
   seasons and episodes. **Collections**.
+- **A card's menu** (“…” on it, or a right click; from 2.0.0-beta.119): mark a film, an episode or a whole series as
+  watched or unwatched, and put it among the favorites or take it out, without opening its page.
 - **Playing**: the file as it is whenever the player decodes it (the player's own list of codecs is told to the
   server); a converted stream under the limit set in the plugin's settings. Subtitle files beside the film, chapters,
   the opening and the credits where the server knows them (Skip), and where it does not, the ones other viewers marked
@@ -77,12 +79,12 @@ button on the player's start screen and give your server's address, in digits or
   next episode by itself), a film's versions in the player's audio menu, and in a converted stream its soundtracks too.
 - **Progress** goes to the server while a film plays, so every device goes on from the same place; a film in the
   player's history is asked of the server again, never kept by its address.
-
-Tested on Jellyfin 12.4. Servers before 10.9 are asked by their own, older paths, which is covered only against
-the pretend server; the opening and credits need 10.10 or later with a server plugin that finds them.
 - **Watching together** (from 2.0.0-beta.116): once you agree to show the room this plugin's films, the others who have
   an account on the same server can open the film with their own copy of the plugin. The room is given the film's title
   and length, its id and the server's id; never the server's address, your account or the token.
+
+Tested on Jellyfin 12.4. Servers before 10.9 are asked by their own, older paths, which is covered only against
+the pretend server; the opening and credits need 10.10 or later with a server plugin that finds them.
 
 ## What it can reach
 

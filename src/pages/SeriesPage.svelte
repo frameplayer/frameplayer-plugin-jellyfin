@@ -3,6 +3,7 @@
   // under them, then its people and what is like it.
   import { t } from '@frameplayer/plugin';
   import { onDestroy, untrack } from 'svelte';
+  import { chosen as mark, menuOf } from '../components/CardMenu';
   import { Marks } from '../components/Marks.svelte';
   import TitleMarks from '../components/TitleMarks.svelte';
   import TitlePeople from '../components/TitlePeople.svelte';
@@ -170,7 +171,7 @@
       {:else}
         <fp-list label={t('series.episodes')} busy={!list}>
           {#each list ?? [] as episode (episode.Id)}
-            <fp-card {...episodeRow(api, episode)} onpress={() => play(episode, 'row')} />
+            <fp-card {...episodeRow(api, episode)} menu={menuOf(episode)} onmenu={(e) => mark(episode, e.id)} onpress={() => play(episode, 'row')} />
           {/each}
         </fp-list>
       {/if}

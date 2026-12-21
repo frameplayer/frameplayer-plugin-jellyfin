@@ -3,10 +3,11 @@
   // which is remembered for the library.
   import { t } from '@frameplayer/plugin';
   import { untrack } from 'svelte';
+  import { chosen, menuOf } from '../components/CardMenu';
   import type { SortBy } from '../jellyfin/api';
   import type { Item } from '../jellyfin/types';
   import { cardOf, seenOf } from '../lib/items';
-  import { genres, kindsOf, list } from '../state/library';
+  import { changed, genres, kindsOf, list } from '../state/library';
   import type { Page, PageProps } from '../state/nav.svelte';
   import { DEFAULT_VIEW, prefs, type LibraryView } from '../state/prefs.svelte';
   import { jf } from '../state/session.svelte';
@@ -14,7 +15,7 @@
   let { place, nav, memo, page }: PageProps & { page: Extract<Page, { kind: 'library' }> } = $props();
 
   const PAGE = 60;
-  /** The most cards read again in one question when a mark moved; a longer list stays as it is. */
+  /** The most cards read again in one question when a mark moved; of a longer list, the changed ones alone. */
   const AGAIN = 300;
   const SORTS: readonly SortBy[] = ['SortName', 'DateCreated', 'PremiereDate', 'CommunityRating', 'DatePlayed', 'Random'];
 
@@ -81,6 +82,7 @@
     if (loading && !fresh) return;
     const mine = ++asked;
     const start = fresh ? 0 : read;
+    const at = jf.revision;
     if (fresh) {
       items = [];
       read = 0;
@@ -99,31 +101,47 @@
       total = part.total;
       ended = !part.items.length || read >= part.total;
       answered = true;
-      if (fresh) keep.revision = revision = jf.revision;
+      if (fresh) keep.revision = revision = at;
     } catch {
       if (mine === asked) failed = true;
     } finally {
       if (mine === asked) loading = false;
     }
+    // A mark was set while the first cards were asked for: the answer may be from before it.
+    if (fresh && mine === asked && answered && revision !== jf.revision) void again();
   }
 
   /** A mark moved (a film ended, a favourite was set): the cards on screen are read again, and change where they stand. */
   async function again(): Promise<void> {
     const now = jf.revision;
-    if (!answered || loading || view.sortBy === 'Random' || read > AGAIN) {
-      keep.revision = revision = now;
-      return;
-    }
+    if (loading || view.sortBy === 'Random' || read > AGAIN) return inPlace();
     const mine = ++asked;
     try {
       const part = await ask(0, Math.max(read, PAGE));
-      if (mine !== asked) return;
+      // The viewer scrolled on meanwhile: the next page is being read, and these cards stay.
+      if (mine !== asked) return inPlace();
       items = part.items;
       read = part.items.length;
       total = part.total;
       ended = !part.items.length || read >= part.total;
       turn++;
       keep.revision = revision = now;
+    } catch {
+      // The cards stay as they were.
+    }
+  }
+
+  /** The newest question about the cards that changed: it asks for all since the last answer. */
+  let placed = 0;
+  /** The cards of what changed, and no others, are read again where they stand: the rest of the list keeps its order. */
+  async function inPlace(): Promise<void> {
+    const now = jf.revision;
+    const mine = ++placed;
+    try {
+      const put = await changed(items, revision);
+      if (mine !== placed) return;
+      if (put) items = put(items);
+      keep.revision = revision = Math.max(revision, now);
     } catch {
       // The cards stay as they were.
     }
@@ -200,7 +218,7 @@
   {:else}
     <fp-grid label={page.name} busy={loading} page={cursor} onend={() => !loading && !ended && load()}>
       {#each items as item (item.Id)}
-        <fp-card {...cardOf(jf.api!, item, 'poster')} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
+        <fp-card {...cardOf(jf.api!, item, 'poster')} menu={menuOf(item)} onmenu={(e) => chosen(item, e.id)} onpress={() => nav.go({ kind: 'item', id: item.Id, seen: seenOf(jf.api!, item) })} />
       {/each}
     </fp-grid>
     {#if failed}
