@@ -96,6 +96,8 @@ interface How {
 /** Asks the server for the item and how it would send it, and makes the film. */
 function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
   return jf.ask(async (api) => {
+    // The server asked, whichever one the viewer is at by the time it has answered: the film is known by it.
+    const { serverId } = jf.account!;
     const [item, decodes] = await Promise.all([api.item(id), capabilities()]);
     const most = prefs.quality || UNLIMITED;
     const [info, episodes, segments, ids] = await Promise.all([
@@ -112,7 +114,7 @@ function build(id: string, choice: Choice, how: How = {}): Promise<Made> {
       segmentsOf(api, id),
       how.prepare ? undefined : catalogued(api, item),
     ]);
-    const made = filmOf({ api, item, info, choice, serverId: jf.account!.serverId, episodes, segments, ids, asFile: how.prepare });
+    const made = filmOf({ api, item, info, choice, serverId, episodes, segments, ids, asFile: how.prepare });
     if (!made) throw new NoStream();
     return made;
   });

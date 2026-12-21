@@ -7,7 +7,7 @@
 
 import { app, log, requestOrigin, secrets, storage, t } from '@frameplayer/plugin';
 import { connect, Unauthorized, type Api } from '../jellyfin/api';
-import { isDigits, isHomeName, newDeviceId, originOf, playerSince, serverAddress } from '../lib/util';
+import { isHomeName, newDeviceId, originOf, playerSince, serverAddress } from '../lib/util';
 
 /** The server once it was found, the user once signed in. Kept in `storage`; the token is in `secrets`. */
 export interface Account {
@@ -24,8 +24,6 @@ export interface Account {
 /** How long a Quick Connect code is waited on, and how often the server is asked. */
 const QUICK_MS = 5 * 60 * 1000;
 const QUICK_EVERY_MS = 3000;
-/** How many items that changed are remembered (`movedSince`). */
-const MOVED = 100;
 
 const allowedNow = (server: string | undefined): boolean => !!server && app.origins.some((o) => originOf(o) === originOf(server));
 
@@ -75,8 +73,8 @@ class Session {
   /** Moves on with every change of server or user: an answer for an earlier one is nobody's. */
   #epoch = 0;
   #quickTimer: ReturnType<typeof setInterval> | undefined;
-  /** The items `touch` was told of, the last ones, each with the revision it made. */
-  #moved: { id: string; at: number }[] = [];
+  /** The items `touch` was told of, each with the last revision it made. */
+  #moved = new Map<string, number>();
 
   /** Reads what is kept. Short: the first screen waits for it, so the server is asked after it, not in it. */
   async load(): Promise<void> {
@@ -288,25 +286,12 @@ class Session {
   /** What the server knows of the viewer changed, of these items when it is known which: pages that show it ask again. */
   touch(...ids: (string | undefined)[]): void {
     this.revision++;
-    for (const id of ids) if (id) this.#moved.push({ id, at: this.revision });
-    this.#moved = this.#moved.slice(-MOVED);
+    for (const id of ids) if (id) this.#moved.set(id, this.revision);
   }
 
   /** The items the server knows something new of since a revision: a film that ended, a mark that was set. */
   movedSince(revision: number): string[] {
-    return [...new Set(this.#moved.filter((m) => m.at > revision).map((m) => m.id))];
-  }
-
-  /**
-   * Before the server is asked again at the viewer's press. A name that leads to another address of their network than
-   * the one they allowed (the router gave the server a new one) is refused by the player as a server that is off is:
-   * it looks the name up here and asks the viewer about the new address. A yes starts the plugin again. Nothing is
-   * asked while the name leads where it did, and an address in digits leads nowhere else.
-   */
-  async lookAgain(): Promise<void> {
-    const server = this.account?.server;
-    if (!server || isDigits(server)) return;
-    await requestOrigin(server).catch((e) => log.warn('address:', String((e as Error)?.message ?? e)));
+    return [...this.#moved].filter(([, at]) => at > revision).map(([id]) => id);
   }
 }
 

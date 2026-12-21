@@ -84,6 +84,7 @@
     const start = fresh ? 0 : read;
     const at = jf.revision;
     if (fresh) {
+      placed++;
       items = [];
       read = 0;
       ended = false;
@@ -109,6 +110,11 @@
     }
     // A mark was set while the first cards were asked for: the answer may be from before it.
     if (fresh && mine === asked && answered && revision !== jf.revision) void again();
+    // The same of a next page, whose cards `inPlace` may have looked for before they were here.
+    if (!fresh && at !== jf.revision) {
+      revision = Math.min(revision, at);
+      void inPlace();
+    }
   }
 
   /** A mark moved (a film ended, a favourite was set): the cards on screen are read again, and change where they stand. */
@@ -120,6 +126,7 @@
       const part = await ask(0, Math.max(read, PAGE));
       // The viewer scrolled on meanwhile: the next page is being read, and these cards stay.
       if (mine !== asked) return inPlace();
+      placed++;
       items = part.items;
       read = part.items.length;
       total = part.total;
@@ -131,16 +138,23 @@
     }
   }
 
-  /** The newest question about the cards that changed: it asks for all since the last answer. */
+  /** The newest question about the cards that changed, which asks for all since the last answer; a whole reading ends it. */
   let placed = 0;
-  /** The cards of what changed, and no others, are read again where they stand: the rest of the list keeps its order. */
+  /** The cards of what changed, and no others, are read again where they stand: the rest of the list keeps its order. One that the filters no longer pass goes. */
   async function inPlace(): Promise<void> {
     const now = jf.revision;
     const mine = ++placed;
     try {
       const put = await changed(items, revision);
       if (mine !== placed) return;
-      if (put) items = put(items);
+      if (put) {
+        const left = put(items).filter((i) => !(view.unplayed && i.UserData?.Played) && !(view.favorite && i.UserData?.IsFavorite === false));
+        // The server's list is shorter by them too: the next page starts that much earlier.
+        const gone = items.length - left.length;
+        items = left;
+        read -= gone;
+        total -= gone;
+      }
       keep.revision = revision = Math.max(revision, now);
     } catch {
       // The cards stay as they were.

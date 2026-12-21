@@ -55,17 +55,8 @@ export function isHomeName(address: string): boolean {
   } catch {
     return false;
   }
-  if (!host || host === 'localhost' || isDigits(address)) return false;
+  if (!host || host === 'localhost' || host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
   return !host.includes('.') || /\.(local|lan|home|internal|home\.arpa)$/.test(host);
-}
-
-/** Whether an address names its server in digits, which lead to one machine and nowhere else. */
-export function isDigits(address: string): boolean {
-  try {
-    return /^(\[.*\]|\d{1,3}(\.\d{1,3}){3})$/.test(new URL(address).hostname);
-  } catch {
-    return false;
-  }
 }
 
 /** The origin of an address, '' for what is none. `app.origins` always name their port; this compares them. */

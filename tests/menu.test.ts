@@ -203,6 +203,52 @@ describe('a mark set in a card\'s menu', () => {
     });
   });
 
+  test('a card the filter no longer passes leaves a long list, and the next page misses no film', async () => {
+    const fake = fakeJellyfin({ films: 400 });
+    const unwatched = { sortBy: 'SortName', descending: false, unplayed: true, favorite: false, genre: '' };
+    await watch(viewer(fake, { views: { [ID.movies]: unwatched } }), async (run) => {
+      const page = await library(run, 'Movies');
+      const names = () => titles(page.find('grid', 'Movies')) as string[];
+      const more = async () => {
+        const had = names().length;
+        await page.fire('grid', 'end');
+        await run.until(() => names().length > had);
+      };
+      while (names().length <= 300) await more();
+      await page.menu('card', 'watched', 'Reel 07');
+      await run.until(() => !names().includes('Reel 07'));
+      while (names().length < 402) await more();
+      // Every film there is but the one watched before and the one watched now.
+      expect(new Set(names()).size).toBe(402);
+    });
+  });
+
+  test('a late answer about one card does not undo a newer reading of the list', async () => {
+    const fake = fakeJellyfin();
+    const random = { sortBy: 'Random', descending: false, unplayed: false, favorite: false, genre: '' };
+    // The answer about the card alone waits until the test lets it go.
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const slow: typeof fake.fetch = async (url, init) => {
+      const answer = await fake.fetch(url, init);
+      if (new URL(url).searchParams.get('ids')) await held;
+      return answer;
+    };
+    await watch({ ...viewer(fake, { views: { [ID.movies]: random } }), fetch: slow }, async (run) => {
+      const page = await library(run, 'Movies');
+      await page.menu('card', 'watched', 'Charade');
+      await run.until(() => lists(fake).some((r) => r.query.ids === ID.charade));
+      await page.choose(page.find('select', run.strings['library.sort']), 'SortName');
+      await run.until(() => page.query('card', 'Charade')?.props.watched);
+      await page.menu('card', 'unwatched', 'Charade');
+      await run.until(() => !page.find('card', 'Charade').props.watched);
+      release();
+      await run.settle();
+      await new Promise((done) => setTimeout(done, 50));
+      expect(page.find('card', 'Charade').props.watched).toBeUndefined();
+    });
+  });
+
   test('a mark set while the viewer scrolls on is on its card, and the next films come', async () => {
     const fake = fakeJellyfin({ films: 100 });
     await watch(viewer(fake), async (run) => {

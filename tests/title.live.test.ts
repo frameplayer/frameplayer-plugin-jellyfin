@@ -237,14 +237,15 @@ live('the pages of a title', () => {
       await page.press(card());
       const shelf = () => page.find('shelf', run.strings['title.similar']);
       const alike = (await run.until(shelf, { timeout: 10_000 })).kids.map((c) => c.props.id);
-      const first = () => shelf().kids[0];
-      await unplayed(alike[0]);
+      // One not watched yet: the account's marks are as an earlier run left them.
+      const other = shelf().kids.find((c) => !c.props.watched)!.props.id as string;
+      const near = () => shelf().kids.find((c) => c.props.id === other)!;
       try {
-        await page.menu(first(), 'watched');
-        await run.until(() => first().props.watched === true, { timeout: 10_000 });
+        await page.menu(near(), 'watched');
+        await run.until(() => near().props.watched === true, { timeout: 10_000 });
         expect(shelf().kids.map((c) => c.props.id)).toEqual(alike);
       } finally {
-        await unplayed(alike[0]);
+        await unplayed(other);
       }
       expect(run.errors).toEqual([]);
     } finally {

@@ -64,7 +64,7 @@
 {#if !data && !views}
   {#if kept.failed}
     <fp-message kind="error" title={t('error.unreachable_title')} text={t('error.unreachable')}>
-      <fp-button icon="refresh" onpress={kept.again}>{t('again')}</fp-button>
+      <fp-button icon="refresh" onpress={kept.load}>{t('again')}</fp-button>
     </fp-message>
   {:else}
     <fp-spinner label={t('loading')} />
@@ -102,7 +102,7 @@
     {#if !data}
       {#if kept.failed}
         <fp-message kind="error" title={t('error.unreachable_title')} text={t('error.unreachable')}>
-          <fp-button icon="refresh" onpress={kept.again}>{t('again')}</fp-button>
+          <fp-button icon="refresh" onpress={kept.load}>{t('again')}</fp-button>
         </fp-message>
       {:else}
         <fp-spinner label={t('loading')} />
