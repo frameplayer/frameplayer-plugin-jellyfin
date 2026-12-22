@@ -400,7 +400,7 @@ describe('signing in', () => {
     const before = { server: SERVER, serverId: 'server-before', serverName: 'Cellar', deviceId: 'device-1', userId: 'user-before', userName: 'x' };
     const kept = { storage: { account: before, asked: SERVER }, secrets: { token: 'token-before' } };
     const options = { fetch: fake.fetch, ...kept, origins: [SERVER], granted: SERVER };
-    await watch(onHttps(fake), async (run) => {
+    await watch(options, async (run) => {
       const page = await run.mount();
       await run.until(() => page.find('heading', signInTitle(run)));
       await run.until(() => run.storage.account.serverId === SERVER_ID);
