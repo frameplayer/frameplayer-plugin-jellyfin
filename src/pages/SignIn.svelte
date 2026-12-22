@@ -1,7 +1,7 @@
 <script lang="ts">
   // Signing in, in two steps: the server's address (the player asks the viewer before the plugin may reach it),
   // then the account on it, by name and password or by a Quick Connect code entered on another device.
-  import { t } from '@frameplayer/plugin';
+  import { app, log, t } from '@frameplayer/plugin';
   import type { PageProps } from '../state/nav.svelte';
   import { jf } from '../state/session.svelte';
 
@@ -13,6 +13,8 @@
   let error = $state('');
   let busy = $state(false);
   let quickStarting = $state(false);
+  /** The server's page the player did not open: its address is shown, to open by hand. */
+  let unopened = $state('');
 
   const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   // The session says the same reason as the one it throws: under the field it is said once.
@@ -47,6 +49,7 @@
 
   async function quick() {
     error = '';
+    unopened = '';
     quickStarting = true;
     try {
       await jf.startQuick();
@@ -54,6 +57,17 @@
       error = message(e);
     } finally {
       quickStarting = false;
+    }
+  }
+
+  /** The server's own page for the code, in the browser. A player that opens `https` alone refuses a home server's `http`. */
+  async function openPage(page: string) {
+    unopened = '';
+    try {
+      await app.openExternal(page);
+    } catch (e) {
+      log.warn('quick connect page:', message(e));
+      unopened = page;
     }
   }
 
@@ -71,7 +85,9 @@
     <fp-text tone="muted">{t('quick.text')}</fp-text>
     <fp-code value={jf.quick.code} label={t('quick.code')} />
     <fp-spinner label={t('quick.waiting')} />
-    <fp-row>
+    {#if unopened}<fp-text tone="muted">{t('quick.by_hand', { address: unopened })}</fp-text>{/if}
+    <fp-row gap="s">
+      <fp-button kind="primary" icon="external" onpress={() => jf.quick && openPage(jf.quick.page)}>{t('quick.open')}</fp-button>
       <fp-button onpress={() => jf.stopQuick()}>{t('quick.cancel')}</fp-button>
     </fp-row>
   {:else if jf.account && jf.allowed}

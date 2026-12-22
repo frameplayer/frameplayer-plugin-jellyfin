@@ -289,6 +289,52 @@ describe('signing in', () => {
     }
   });
 
+  test('the server’s own page for a Quick Connect code opens in the browser, the code in it', async () => {
+    const fake = fakeJellyfin();
+    const server = 'https://films.example.org/jellyfin';
+    const { storage } = fake.signedOut();
+    const options = {
+      fetch: (input: string | URL | Request, init?: RequestInit) => fake.fetch(String(input).replace(server, SERVER), init),
+      storage: { ...storage, account: { ...storage.account, server } },
+      origins: ['https://films.example.org'],
+    };
+    await watch(options, async (run) => {
+      const page = await run.mount();
+      await page.press('button', run.strings['signin.quick']);
+      await run.until(() => page.find('code'));
+      expect(run.external).toEqual([]);
+      await page.press('button', run.strings['quick.open']);
+      expect(run.external).toEqual([`${server}/web/#/quickconnect?code=123456`]);
+      // Still waiting: the code is entered there, and the sign-in goes on here.
+      expect(page.find('code').props.value).toBe('123456');
+    });
+  });
+
+  test('a server before 10.9 is opened at its older page, which takes no code from the address', async () => {
+    const { connect } = await import('../src/jellyfin/api');
+    const page = (version?: string) => connect({ server: SERVER, serverId: SERVER_ID, serverName: SERVER_NAME, version, deviceId: 'd1' }, null).quickConnectPage('123456');
+    expect(page('10.8.13')).toBe(`${SERVER}/web/index.html#!/mypreferencesquickconnect.html`);
+    for (const version of ['10.9.0', '12.4.0', undefined]) expect(page(version)).toBe(`${SERVER}/web/#/quickconnect?code=123456`);
+  });
+
+  test('a page the player does not open is given as an address to open by hand', async () => {
+    const fake = fakeJellyfin();
+    const refuse = () => Promise.reject(new Error('an https page only'));
+    await watch({ fetch: fake.fetch, ...fake.signedOut(), openExternal: refuse }, async (run) => {
+      const page = await run.mount();
+      await page.press('button', run.strings['signin.quick']);
+      await run.until(() => page.find('code'));
+      await page.press('button', run.strings['quick.open']);
+      const said = run.strings['quick.by_hand'].replace('{address}', `${SERVER}/web/#/quickconnect?code=123456`);
+      await run.until(() => page.query('text', said));
+      // The next code starts clean.
+      await page.press('button', run.strings['quick.cancel']);
+      await page.press('button', run.strings['signin.quick']);
+      await run.until(() => page.find('code'));
+      expect(page.query('text', said)).toBeNull();
+    });
+  });
+
   test('a Quick Connect code is given up with Cancel, and the form is back', async () => {
     const fake = fakeJellyfin();
     await watch({ fetch: fake.fetch, ...fake.signedOut() }, async (run) => {

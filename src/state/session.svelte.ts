@@ -55,8 +55,8 @@ class Session {
   ready = $state(false);
   /** The address the viewer gave is being asked who it is. */
   finding = $state(false);
-  /** A Quick Connect under way: the code to enter elsewhere. */
-  quick = $state.raw<{ code: string } | null>(null);
+  /** A Quick Connect under way: the code to enter elsewhere, and the server's page that takes it. */
+  quick = $state.raw<{ code: string; page: string } | null>(null);
   /** Why the viewer is not signed in though they were, or why their address could not be used: in their words. */
   problem = $state('');
   /** The address typed last, to fill the field with after the plugin started again. */
@@ -213,7 +213,7 @@ class Session {
     this.stopQuick();
     const mine = ++this.#epoch;
     const until = Date.now() + QUICK_MS;
-    this.quick = { code: started.Code };
+    this.quick = { code: started.Code, page: server.quickConnectPage(started.Code) };
     let asking = false;
     this.#quickTimer = setInterval(async () => {
       if (mine !== this.#epoch || Date.now() > until) return this.stopQuick();
