@@ -1,7 +1,7 @@
 {
   "id": "frameplayer.jellyfin",
   "name": "Jellyfin",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "Frame Player",
   "description": "Browse and play your own Jellyfin server, with what you watch kept in step. Not affiliated with the Jellyfin project.",
   "api": 1,
