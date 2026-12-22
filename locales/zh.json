@@ -17,6 +17,7 @@
   "quick.waiting": "正在等待你输入代码",
   "quick.open": "在浏览器中打开服务器",
   "quick.by_hand": "未能打开浏览器。请自行打开此地址：{address}",
+  "quick.address": "页面地址",
   "quick.cancel": "取消",
   "blocked.title": "播放器已不能连接 {server}",
   "blocked.text": "地址 {address} 已在播放器设置中从此插件移除。重新允许后即可继续观看，也可以退出登录。",

@@ -57,6 +57,11 @@ class Session {
   finding = $state(false);
   /** A Quick Connect under way: the code to enter elsewhere, and the server's page that takes it. */
   quick = $state.raw<{ code: string; page: string } | null>(null);
+  /**
+   * The Quick Connect whose page the player did not open: its address is shown, to open by hand, while it is the one
+   * under way. Kept here, so that the library and a search drawn at once both say it, and neither under another code.
+   */
+  quickUnopened = $state.raw<{ code: string; page: string } | null>(null);
   /** Why the viewer is not signed in though they were, or why their address could not be used: in their words. */
   problem = $state('');
   /** The address typed last, to fill the field with after the plugin started again. */
@@ -242,6 +247,7 @@ class Session {
     if (this.#quickTimer) clearInterval(this.#quickTimer);
     this.#quickTimer = undefined;
     this.quick = null;
+    this.quickUnopened = null;
   }
 
   async #forgetToken(): Promise<void> {

@@ -302,16 +302,26 @@ describe('signing in', () => {
 
   test('the server’s own page for a Quick Connect code opens in the browser, the code in it', async () => {
     const fake = fakeJellyfin();
-    await watch(onHttps(fake), async (run) => {
-      const page = await run.mount();
-      await page.press('button', run.strings['signin.quick']);
-      await run.until(() => page.find('code'));
-      expect(run.external).toEqual([]);
-      await page.press('button', run.strings['quick.open']);
-      expect(run.external).toEqual([`${HTTPS}/web/#/quickconnect?code=123456`]);
-      // Still waiting: the code is entered there, and the sign-in goes on here.
-      expect(page.find('code').props.value).toBe('123456');
-    });
+    // The plugin asks the server every three seconds: the test's clock runs faster.
+    const interval = globalThis.setInterval;
+    globalThis.setInterval = ((work: () => void, _every?: number) => interval(work, 5)) as typeof setInterval;
+    try {
+      await watch(onHttps(fake), async (run) => {
+        const page = await run.mount();
+        await page.press('button', run.strings['signin.quick']);
+        await run.until(() => page.find('code'));
+        expect(run.external).toEqual([]);
+        await page.press('button', run.strings['quick.open']);
+        expect(run.external).toEqual([`${HTTPS}/web/#/quickconnect?code=123456`]);
+        // Still waiting: the code is entered there, and the sign-in goes on here.
+        expect(page.find('code').props.value).toBe('123456');
+        fake.approveQuick();
+        await run.until(() => run.secrets.token && run.storage.account.userId);
+        await run.until(() => page.find('tabs'));
+      });
+    } finally {
+      globalThis.setInterval = interval;
+    }
   });
 
   test('a server before 10.9 is opened at its older page, which takes no code from the address', async () => {
@@ -334,11 +344,15 @@ describe('signing in', () => {
       const said = run.strings['quick.by_hand'].replace('{address}', address);
       await run.until(() => page.query('text', said));
       expect(asked).toEqual([address]);
+      // And in a box with the player's Copy button, not to be typed.
+      expect(page.find('fp-copy').props.value).toBe(address);
       // The next code starts clean.
       await page.press('button', run.strings['quick.cancel']);
       await page.press('button', run.strings['signin.quick']);
       await run.until(() => page.find('code'));
       expect(page.query('text', said)).toBeNull();
+      expect(page.query('fp-copy')).toBeNull();
+      await page.press('button', run.strings['quick.cancel']);
     });
   });
 
@@ -357,6 +371,29 @@ describe('signing in', () => {
       refuse(new Error('no browser'));
       await run.until(() => JSON.stringify(run.log).includes('no browser'));
       expect(page.query('text', run.strings['quick.by_hand'].replace('{address}', `${HTTPS}/web/#/quickconnect?code=123456`))).toBeNull();
+      await page.press('button', run.strings['quick.cancel']);
+    });
+  });
+
+  test('a page refused in the library says nothing there once a search went on to another code', async () => {
+    const fake = fakeJellyfin();
+    const refuse = () => Promise.reject(new Error('no browser'));
+    await watch({ ...onHttps(fake), openExternal: refuse }, async (run) => {
+      const library = await run.mount();
+      await library.press('button', run.strings['signin.quick']);
+      await run.until(() => library.find('code'));
+      await library.press('button', run.strings['quick.open']);
+      await run.until(() => library.find('fp-copy'));
+      const search = await run.mount({ kind: 'search', query: 'river' });
+      // The same code, so the same address, in both.
+      await run.until(() => search.find('fp-copy').props.value === library.find('fp-copy').props.value);
+      await search.press('button', run.strings['quick.cancel']);
+      await search.press('button', run.strings['signin.quick']);
+      const code = await run.until(() => library.find('code'));
+      expect(code.props.value).not.toBe('123456');
+      expect(library.query('fp-copy')).toBeNull();
+      expect(search.query('fp-copy')).toBeNull();
+      await search.press('button', run.strings['quick.cancel']);
     });
   });
 

@@ -13,8 +13,8 @@
   let error = $state('');
   let busy = $state(false);
   let quickStarting = $state(false);
-  /** The server's page the player did not open: its address is shown, to open by hand. */
-  let unopened = $state('');
+  /** The address of the server's page the player did not open, for the code on the screen alone. */
+  const unopened = $derived(jf.quick && jf.quickUnopened === jf.quick ? jf.quick.page : '');
 
   const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   // The session says the same reason as the one it throws: under the field it is said once.
@@ -49,7 +49,6 @@
 
   async function quick() {
     error = '';
-    unopened = '';
     quickStarting = true;
     try {
       await jf.startQuick();
@@ -64,13 +63,13 @@
   async function openPage() {
     const asked = jf.quick;
     if (!asked) return;
-    unopened = '';
+    jf.quickUnopened = null;
     try {
       await app.openExternal(asked.page);
     } catch (e) {
       log.warn('quick connect page:', message(e));
-      // Refused after the viewer went on to another code: that address is for the old one.
-      if (jf.quick === asked) unopened = asked.page;
+      // Refused after the viewer went on to another code: that address is for the old one, and is not shown under it.
+      jf.quickUnopened = asked;
     }
   }
 
@@ -88,7 +87,10 @@
     <fp-text tone="muted">{t('quick.text')}</fp-text>
     <fp-code value={jf.quick.code} label={t('quick.code')} />
     <fp-spinner label={t('quick.waiting')} />
-    {#if unopened}<fp-text tone="muted">{t('quick.by_hand', { address: unopened })}</fp-text>{/if}
+    {#if unopened}
+      <fp-text tone="muted">{t('quick.by_hand', { address: unopened })}</fp-text>
+      <fp-copy value={unopened} label={t('quick.address')} />
+    {/if}
     <fp-row gap="s">
       <fp-button kind="primary" icon="external" onpress={openPage}>{t('quick.open')}</fp-button>
       <fp-button onpress={() => jf.stopQuick()}>{t('quick.cancel')}</fp-button>

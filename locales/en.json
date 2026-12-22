@@ -17,6 +17,7 @@
   "quick.waiting": "Waiting for the code to be entered",
   "quick.open": "Open the server in the browser",
   "quick.by_hand": "The browser was not opened. Open this address yourself: {address}",
+  "quick.address": "The address of the page",
   "quick.cancel": "Cancel",
   "blocked.title": "The player may no longer connect to {server}",
   "blocked.text": "The address {address} was removed from the plugin in the player's settings. Allow it again to go on watching, or sign out.",
