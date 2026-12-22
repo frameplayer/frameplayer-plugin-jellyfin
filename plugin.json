@@ -15,7 +15,8 @@
     { "name": "secrets", "reason": "why.secrets" },
     { "name": "player.open" },
     { "name": "playback", "reason": "why.playback" },
-    { "name": "toast" }
+    { "name": "toast" },
+    { "name": "browser", "reason": "why.browser" }
   ],
   "sections": [{ "id": "library", "title": "Jellyfin", "search": true }],
   "settings": true

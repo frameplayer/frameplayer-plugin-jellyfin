@@ -125,6 +125,12 @@ export function connect(account: Account, token: string | null) {
     /** Asked with POST since 10.9, with GET before it. */
     quickConnectStart: () => (older ? get : post)<{ Secret?: string; Code?: string }>('/QuickConnect/Initiate'),
     quickConnectState: (secret: string) => get<{ Authenticated?: boolean }>('/QuickConnect/Connect', { secret }),
+    /**
+     * The page of the server where a signed-in viewer enters a code. Since 10.9 it takes the code from its address, after
+     * the `#`, which a browser does not send; before it the page only has the field.
+     */
+    quickConnectPage: (code: string) =>
+      account.server + (older ? '/web/index.html#!/mypreferencesquickconnect.html' : `/web/#/quickconnect?code=${encodeURIComponent(code)}`),
     quickConnectFinish: (secret: string) => post<AuthResult>('/Users/AuthenticateWithQuickConnect', { Secret: secret }),
 
     // ---- Lists ----
