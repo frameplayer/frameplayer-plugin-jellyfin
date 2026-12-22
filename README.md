@@ -62,8 +62,9 @@ button on the player's start screen and give your server's address, in digits or
 ## What a viewer gets
 
 - **Sign in** with the server's address, then a user name and password or Quick Connect, whose code can be
-  entered on the server's own page in the browser, opened from the plugin. The token is kept in the system's keychain;
-  the password is never kept.
+  entered on the server's own page in the browser, opened from the plugin (a player that opens `https` pages alone gives
+  the address of an `http` server to open by hand). The token is kept in the system's keychain; the password is never
+  kept.
 - **Home**: Continue watching and Next up, then the libraries, each a way into a grid with sorting, a genre,
   "unwatched" and "favorites", remembered per library, then the latest of each. **Favorites**. **Search**, with people.
 - **A title's page**: versions, soundtracks and subtitles to choose, Resume or From the beginning, mark as watched,

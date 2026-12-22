@@ -61,13 +61,16 @@
   }
 
   /** The server's own page for the code, in the browser. A player that opens `https` alone refuses a home server's `http`. */
-  async function openPage(page: string) {
+  async function openPage() {
+    const asked = jf.quick;
+    if (!asked) return;
     unopened = '';
     try {
-      await app.openExternal(page);
+      await app.openExternal(asked.page);
     } catch (e) {
       log.warn('quick connect page:', message(e));
-      unopened = page;
+      // Refused after the viewer went on to another code: that address is for the old one.
+      if (jf.quick === asked) unopened = asked.page;
     }
   }
 
@@ -87,7 +90,7 @@
     <fp-spinner label={t('quick.waiting')} />
     {#if unopened}<fp-text tone="muted">{t('quick.by_hand', { address: unopened })}</fp-text>{/if}
     <fp-row gap="s">
-      <fp-button kind="primary" icon="external" onpress={() => jf.quick && openPage(jf.quick.page)}>{t('quick.open')}</fp-button>
+      <fp-button kind="primary" icon="external" onpress={openPage}>{t('quick.open')}</fp-button>
       <fp-button onpress={() => jf.stopQuick()}>{t('quick.cancel')}</fp-button>
     </fp-row>
   {:else if jf.account && jf.allowed}

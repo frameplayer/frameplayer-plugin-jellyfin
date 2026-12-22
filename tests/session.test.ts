@@ -289,22 +289,26 @@ describe('signing in', () => {
     }
   });
 
-  test('the server’s own page for a Quick Connect code opens in the browser, the code in it', async () => {
-    const fake = fakeJellyfin();
-    const server = 'https://films.example.org/jellyfin';
+  /** The pretend server at an `https` address under a path: a page of it is opened by any player. */
+  const HTTPS = 'https://films.example.org/jellyfin';
+  function onHttps(fake: ReturnType<typeof fakeJellyfin>): Options {
     const { storage } = fake.signedOut();
-    const options = {
-      fetch: (input: string | URL | Request, init?: RequestInit) => fake.fetch(String(input).replace(server, SERVER), init),
-      storage: { ...storage, account: { ...storage.account, server } },
+    return {
+      fetch: (input: string | URL | Request, init?: RequestInit) => fake.fetch(String(input).replace(HTTPS, SERVER), init),
+      storage: { ...storage, account: { ...storage.account, server: HTTPS } },
       origins: ['https://films.example.org'],
     };
-    await watch(options, async (run) => {
+  }
+
+  test('the server’s own page for a Quick Connect code opens in the browser, the code in it', async () => {
+    const fake = fakeJellyfin();
+    await watch(onHttps(fake), async (run) => {
       const page = await run.mount();
       await page.press('button', run.strings['signin.quick']);
       await run.until(() => page.find('code'));
       expect(run.external).toEqual([]);
       await page.press('button', run.strings['quick.open']);
-      expect(run.external).toEqual([`${server}/web/#/quickconnect?code=123456`]);
+      expect(run.external).toEqual([`${HTTPS}/web/#/quickconnect?code=123456`]);
       // Still waiting: the code is entered there, and the sign-in goes on here.
       expect(page.find('code').props.value).toBe('123456');
     });
@@ -319,19 +323,40 @@ describe('signing in', () => {
 
   test('a page the player does not open is given as an address to open by hand', async () => {
     const fake = fakeJellyfin();
-    const refuse = () => Promise.reject(new Error('an https page only'));
-    await watch({ fetch: fake.fetch, ...fake.signedOut(), openExternal: refuse }, async (run) => {
+    const asked: string[] = [];
+    const refuse = (url: string) => (asked.push(url), Promise.reject(new Error('no browser')));
+    await watch({ ...onHttps(fake), openExternal: refuse }, async (run) => {
       const page = await run.mount();
       await page.press('button', run.strings['signin.quick']);
       await run.until(() => page.find('code'));
       await page.press('button', run.strings['quick.open']);
-      const said = run.strings['quick.by_hand'].replace('{address}', `${SERVER}/web/#/quickconnect?code=123456`);
+      const address = `${HTTPS}/web/#/quickconnect?code=123456`;
+      const said = run.strings['quick.by_hand'].replace('{address}', address);
       await run.until(() => page.query('text', said));
+      expect(asked).toEqual([address]);
       // The next code starts clean.
       await page.press('button', run.strings['quick.cancel']);
       await page.press('button', run.strings['signin.quick']);
       await run.until(() => page.find('code'));
       expect(page.query('text', said)).toBeNull();
+    });
+  });
+
+  test('a page refused after the viewer went on to another code says nothing under the new one', async () => {
+    const fake = fakeJellyfin();
+    let refuse = (_e: Error) => {};
+    const openExternal = () => new Promise<void>((_, reject) => (refuse = reject));
+    await watch({ ...onHttps(fake), openExternal }, async (run) => {
+      const page = await run.mount();
+      await page.press('button', run.strings['signin.quick']);
+      await run.until(() => page.find('code'));
+      await page.press('button', run.strings['quick.open']);
+      await page.press('button', run.strings['quick.cancel']);
+      await page.press('button', run.strings['signin.quick']);
+      await run.until(() => page.find('code'));
+      refuse(new Error('no browser'));
+      await run.until(() => JSON.stringify(run.log).includes('no browser'));
+      expect(page.query('text', run.strings['quick.by_hand'].replace('{address}', `${HTTPS}/web/#/quickconnect?code=123456`))).toBeNull();
     });
   });
 
@@ -375,7 +400,7 @@ describe('signing in', () => {
     const before = { server: SERVER, serverId: 'server-before', serverName: 'Cellar', deviceId: 'device-1', userId: 'user-before', userName: 'x' };
     const kept = { storage: { account: before, asked: SERVER }, secrets: { token: 'token-before' } };
     const options = { fetch: fake.fetch, ...kept, origins: [SERVER], granted: SERVER };
-    await watch(options, async (run) => {
+    await watch(onHttps(fake), async (run) => {
       const page = await run.mount();
       await run.until(() => page.find('heading', signInTitle(run)));
       await run.until(() => run.storage.account.serverId === SERVER_ID);
